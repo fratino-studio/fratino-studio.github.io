@@ -6,6 +6,17 @@
   <title>Fratino Entertainment — Turn Fantasy into the Real.</title>
   <meta name="description" content="Fratino Entertainment 公式サイト。音楽IP・作曲プロダクション・アニメ／ゲーム・MV制作。">
 
+  <!-- SNS シェア用 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fratino">
+  <meta property="og:title" content="Fratino Entertainment — Turn Fantasy into the Real.">
+  <meta property="og:description" content="音楽IP・作曲プロダクション・アニメ／ゲーム・MV制作。いま、ドット絵のゲームを制作中。">
+  <meta property="og:url" content="https://fratino-studio.github.io/">
+  <meta property="og:image" content="https://fratino-studio.github.io/images/og.jpg">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@FratinoStudio">
+
   <!-- Fonts (Fontsource via jsDelivr) -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter-tight@5/500.css">
@@ -13,6 +24,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter-tight@5/900.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-jp@5/500.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-jp@5/700.css">
+
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -23,7 +37,7 @@
     <aside class="teaser__aside" aria-hidden="true">
       <div class="marquee marquee--sub" data-speed="15" data-reverse>
         <div class="marquee__track">
-          <span class="marquee__item">Turn Fantasy into the Real.<i class="star"></i>Music IP<i class="star"></i>Composer Production<i class="star"></i>Anime &amp; Game<i class="star"></i>Music Video<i class="star"></i></span>
+          <span class="marquee__item">Turn Fantasy into the Real.<i class="star"></i>Music IP<i class="star"></i>Composer Production<i class="star"></i>App Development<i class="star"></i>Anime &amp; Game<i class="star"></i>Music Video<i class="star"></i></span>
         </div>
       </div>
       <div class="marquee marquee--main" data-speed="27">
@@ -50,7 +64,7 @@
 
       <!-- mix-blend-mode: difference で画像の明暗に合わせて反転するレイヤー -->
       <div class="overlay">
-        <a class="overlay__logo" href="/" aria-label="Fratino Entertainment トップへ">
+        <a class="overlay__logo" href="./" aria-label="Fratino Entertainment トップへ">
           <!-- 白い PNG / SVG なら反転が効きます -->
           <img src="images/fratino-wordmark.png" alt="Fratino" width="720" height="135">
         </a>
@@ -75,6 +89,15 @@
           <span class="hud__num hud__num--total">1</span>
         </div>
       </div>
+
+      <!-- クレジット（credit を指定したスライドだけ、板が抜けたあとに表示） -->
+      <div class="credit" aria-live="polite">
+        <span class="credit__label"></span>
+        <span class="credit__title"></span>
+        <span class="credit__role"></span>
+        <span class="credit__note"></span>
+        <a class="credit__link" href="#" target="_blank" rel="noopener"></a>
+      </div>
     </div>
 
   </main>
@@ -91,10 +114,10 @@
         // 1. Fratino ロゴモーション（15秒。表示されるたびに頭から再生）
         { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション' },
 
-        // 2. キービジュアル
+        // 2. 春が手を振る キービジュアル
         { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%' },
 
-        // 3. 春が手を振る MV ハイライト（28秒・最後まで再生 / SOUND ボタンで音を出せる）
+        // 3. 春が手を振る MV ハイライト（28秒 / SOUND ボタンで音を出せる）
         {
           src: 'movies/haru-ga-te-wo-furu-mv-highlight.mp4',
           poster: 'images/haru-ga-te-wo-furu-mv-poster.jpg',
@@ -103,10 +126,7 @@
           cleanOverlay: true,   // 左下の歌詞テロップとリンクが重なるので隠す
         },
 
-        // 4. ドット絵「WE'RE MAKING A GAME.」（14秒。文言は slides/pixel-game.html の TEXT で変更）
-        { src: 'slides/pixel-game.html', alt: "We're making a game — Fratino" },
-
-        // 5. レコーディング映像のハイライト（27秒・最後まで再生 / SOUND ボタンで音を出せる）
+        // 4. はじまりの予感 レコーディング映像ハイライト（27秒 / SOUND ボタンで音を出せる）
         {
           src: 'movies/hajimari-no-yokan-highlight.mp4',
           poster: 'images/hajimari-no-yokan-poster.jpg',
@@ -114,6 +134,25 @@
           sound: true,
           cleanOverlay: true,   // 映像内に Fratino ロゴとテロップがあるので、サイト側のロゴ・リンクを隠す
         },
+
+        // 5. DRUM SUPPS 紹介映像ハイライト（10秒・音なし）＋ 担当クレジット
+        {
+          src: 'movies/drum-supps-highlight.mp4',
+          poster: 'images/drum-supps-poster.jpg',
+          alt: 'DRUM SUPPS 紹介映像',
+          cleanOverlay: true,
+          credit: {
+            label: 'FRATINO WORKS / APP DEVELOPMENT',
+            title: 'DRUM SUPPS',
+            role: '開発ディレクション / 開発',
+            note: 'オンラインのドラムレッスン動画サービス',
+            url: 'https://drum.musicsupps.com/',
+            linkText: 'サービスサイトを見る',
+          },
+        },
+
+        // 6. ドット絵「WE'RE MAKING A GAME.」（14秒。文言は slides/pixel-game.html の TEXT で変更）
+        { src: 'slides/pixel-game.html', alt: "We're making a game — Fratino" },
       ],
       // duration: 5000,       // 画像1枚の表示時間(ms)
     };

@@ -1,0 +1,360 @@
+/* =========================================================
+   Teaser page — vertical marquee + wipe slideshow
+   ========================================================= */
+
+:root {
+  --aside-w: 167px;          /* 左カラムの幅 */
+  --inset: 30px;             /* 右エリアの四隅の余白 */
+  --wipe-1: #db0000;         /* 先に走る板（赤） */
+  --wipe-2: #161515;         /* 後を追う板（黒） */
+  --logo-h: 22px;            /* 左上ワードマークの高さ */
+  --accent: #e5203a;         /* 区切りの星の色（ロゴの星の赤） */
+  --font-en: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-ja: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+}
+
+body {
+  font-family: var(--font-en), var(--font-ja);
+  color: #111;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Layout ---------- */
+
+.teaser {
+  display: flex;
+  height: 100vh;
+  height: 100svh;
+}
+
+/* ---------- Aside / marquee ---------- */
+
+.teaser__aside {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 var(--aside-w);
+  display: flex;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  overflow: hidden;
+  user-select: none;
+}
+
+.marquee {
+  position: relative;
+  flex: none;          /* はみ出しは親の aside 側で切る（ディセンダーが欠けないように） */
+}
+.marquee--sub  { width: 16px; margin: 0 10px; }
+.marquee--main { width: 71px; margin: 0 10px; }
+
+.marquee__track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  animation: marquee-y var(--duration, 40s) linear infinite;
+}
+.marquee[data-reverse] .marquee__track { animation-direction: reverse; }
+
+.marquee__item {
+  flex: none;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+
+.marquee--sub .marquee__item {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+}
+
+.marquee--main .marquee__item {
+  font-size: 96px;
+  font-weight: 900;
+  line-height: 71px;
+  letter-spacing: -0.015em;
+}
+
+/* 区切り：Fratino ロゴの星をドットにしたもの（clip-path で描画） */
+.star {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-block: 0;
+  margin-inline: 0.8em;     /* 縦書きでも横書きでも文字の流れ方向に余白 */
+  background: var(--accent);
+  vertical-align: -0.04em;
+  /* 9×9 マスのドット星（上下左右に長く伸びる） */
+  clip-path: polygon(
+    44.44% 0, 55.56% 0, 55.56% 33.33%, 66.67% 33.33%, 66.67% 44.44%, 100% 44.44%,
+    100% 55.56%, 66.67% 55.56%, 66.67% 66.67%, 55.56% 66.67%, 55.56% 100%, 44.44% 100%,
+    44.44% 66.67%, 33.33% 66.67%, 33.33% 55.56%, 0 55.56%, 0 44.44%, 33.33% 44.44%,
+    33.33% 33.33%, 44.44% 33.33%);
+}
+
+@keyframes marquee-y {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, calc(var(--distance, 0px) * -1), 0); }
+}
+@keyframes marquee-x {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(calc(var(--distance, 0px) * -1), 0, 0); }
+}
+
+/* ---------- Visual / slideshow ---------- */
+
+.teaser__visual {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;          /* blend の対象をこのエリア内に限定 */
+  background: #111;
+}
+
+.slideshow {
+  position: absolute;
+  inset: 0;
+}
+
+.slideshow__media {
+  position: absolute;
+  inset: 0;
+}
+
+/* 画像・動画とも同じ扱い。表示中の1枚だけ見せる */
+.slideshow__item {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+  border: 0;
+}
+.slideshow__item.is-active { visibility: visible; }
+iframe.slideshow__item { background: #02040f; }
+
+.slideshow__wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
+}
+.slideshow__wipe--1 { background: var(--wipe-1); }
+.slideshow__wipe--2 { background: var(--wipe-2); }
+
+/* ---------- Overlay (difference blend) ---------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+
+.overlay a {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: opacity 0.25s ease;
+}
+.overlay a:hover,
+.overlay a:focus-visible { opacity: 0.55; }
+
+.overlay__logo {
+  position: absolute;
+  top: var(--inset);
+  left: var(--inset);
+  display: block;
+  height: var(--logo-h);
+}
+.overlay__logo img,
+.overlay__logo svg { display: block; width: auto; height: 100%; }
+
+.overlay__links {
+  position: absolute;
+  left: var(--inset);
+  bottom: var(--inset);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.0175em;
+  line-height: 24px;
+}
+
+/* スライドごとにロゴ・リンクを隠す（cleanOverlay: true） */
+.overlay__logo,
+.overlay__links {
+  transition: opacity 0.4s ease, visibility 0s linear 0s;
+}
+.overlay.is-clean .overlay__logo,
+.overlay.is-clean .overlay__links {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+/* ---------- Sound toggle（音ありの動画スライドのときだけ表示） ---------- */
+
+.sound {
+  position: absolute;
+  right: calc(var(--inset) + 60px + 22px);
+  bottom: calc(var(--inset) + 22px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 12px/1 var(--font-en);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+.sound.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.4s ease;
+}
+.sound:hover, .sound:focus-visible { opacity: 0.6; }
+
+.sound__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.sound__bars i {
+  width: 2px;
+  height: 3px;
+  background: currentColor;
+  transition: height 0.3s ease;
+}
+.sound.is-on .sound__bars i { animation: sound-bar 0.9s ease-in-out infinite alternate; }
+.sound.is-on .sound__bars i:nth-child(2) { animation-delay: -0.35s; }
+.sound.is-on .sound__bars i:nth-child(3) { animation-delay: -0.6s; }
+.sound.is-on .sound__bars i:nth-child(4) { animation-delay: -0.15s; }
+@keyframes sound-bar { from { height: 3px; } to { height: 12px; } }
+
+/* ---------- HUD (progress circle + counter) ---------- */
+
+.hud {
+  position: absolute;
+  right: var(--inset);
+  bottom: var(--inset);
+  width: 60px;
+  height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud__circle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);     /* 12時の位置から描き始める */
+}
+.hud__circle circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: var(--len, 186);
+  stroke-dashoffset: var(--len, 186);
+}
+
+.hud__num {
+  min-width: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hud__num--current {
+  padding-bottom: 5px;
+  border-bottom: 1px solid currentColor;
+}
+.hud__num--total { padding-top: 5px; }
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 767px) {
+  :root { --inset: 20px; }
+
+  .teaser { flex-direction: column-reverse; }
+
+  .teaser__aside {
+    flex: 0 0 84px;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .marquee--sub  { width: auto; height: 16px; margin: 2px 0; }
+  .marquee--main { width: auto; height: 37px; margin: 3px 0; }
+
+  .marquee__track {
+    flex-direction: row;
+    animation-name: marquee-x;
+  }
+  .marquee__item { writing-mode: horizontal-tb; }
+
+  .marquee--main .marquee__item {
+    font-size: 50px;
+    line-height: 37px;
+  }
+
+
+  .overlay__links { gap: 18px; font-size: 14px; }
+  :root { --logo-h: 18px; }
+  .sound { right: var(--inset); bottom: calc(var(--inset) + 60px + 14px); }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee__track { animation: none; }
+}

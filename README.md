@@ -1,0 +1,119 @@
+# Fratino ティーザーページ
+
+左に縦書きの文字が流れ、右のスライドショーが赤と黒の板で切り替わるティーザーページです（lam-illust.com の動きを再実装）。
+スライドは次の5つです。
+
+1. **Fratino ロゴモーション**（`slides/fratino-hero.html`、15秒。表示されるたびに頭から再生）
+2. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒）
+3. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる）
+4. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
+5. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
+
+## ファイル構成
+
+```
+index.html                    … ページ本体。スライドの指定もここ
+css/style.css                 … 見た目
+js/main.js                    … 動き（文字スクロール／スライドショー／円／SOUND）
+slides/fratino-hero.html      … ロゴモーション（three.js）。単体で開けば従来どおり15秒ループ
+slides/pixel-game.html        … ドット絵スライド。単体で開けば14秒ループ
+images/fratino-wordmark.png   … 左上のロゴ（白抜き。背景に合わせて反転する）
+images/haru-ga-te-wo-furu.jpg … キービジュアル
+images/haru-ga-te-wo-furu-mv-poster.jpg … MV の poster
+images/hajimari-no-yokan-poster.jpg … レコーディング映像の poster
+movies/haru-ga-te-wo-furu-mv-highlight.mp4 … MV のハイライト（約8MB）
+movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイライト（約14MB）
+```
+
+サーバーにフォルダごとアップすれば動きます。
+ローカルで確認するときは、フォルダ内で `npx serve .` を実行して表示された URL を開いてください（Chrome なら index.html をダブルクリックでも動きます）。
+
+## スライドの指定（index.html の `TEASER_CONFIG`）
+
+種類は拡張子から自動判定します（`.mp4/.webm/.mov` → 動画、`.html` → HTML、それ以外 → 画像）。
+
+| オプション | 意味 |
+|---|---|
+| `duration` | 表示時間（ms）。画像の既定は 5000。動画は指定なしなら最後まで、指定すればその秒数で次へ（短ければループ）。HTML は指定なしならページが申告した長さ |
+| `poster` | 動画の読み込み前・自動再生できないときに出す画像 |
+| `sound: true` | 音のある動画。表示中だけ **SOUND OFF / ON** ボタンが出る |
+| `cleanOverlay: true` | 素材にロゴやテロップが焼き込まれている場合、そのスライドの間だけサイト側のロゴ・リンクを隠す |
+| `position` | トリミング位置（CSS の `object-position`）。スマホの縦画面で見せたい部分に合わせる |
+| `alt` | 読み上げ用の説明 |
+
+## ドット絵スライド（slides/pixel-game.html）
+
+レベルエディタでステージが1マスずつ置かれていき、オリジナルのドット絵キャラ（ヘッドホンの女の子）が降りてきて星を取り、音符を出します。
+同時に RPG 風のウィンドウで次の英語メッセージを表示します。
+
+- タイトル: **WE'RE MAKING A GAME.**
+- ウィンドウ: **FRATINO** ／ *We're crafting a brand-new pixel adventure, one dot at a time.*
+- 進捗バー: **BUILDING WORLD … 68%**（開発中なので100%にしない）
+- **▶ COMING SOON**（点滅）
+
+文言はファイル冒頭の `TEXT` で変えられます。横長の画面ではウィンドウが地面の上に、縦長（スマホ）ではタイトルの下に来ます。
+フォントは Press Start 2P（jsDelivr）です。
+
+## 文字・リンク・色
+
+| 変えたいもの | 場所 |
+|---|---|
+| 左の大きい文字（FRATINO ENTERTAINMENT） | `index.html` の `.marquee--main .marquee__item` |
+| 左の小さい文字（タグライン・事業内容・Now Making a Game） | `index.html` の `.marquee--sub .marquee__item`（2か所） |
+| 区切りの星（ロゴの星をドットにしたもの） | `style.css` の `.star`。色は `--accent` |
+| 流れる速さ・向き | 各 `.marquee` の `data-speed`（px/秒）、`data-reverse` |
+| 左下のリンク（X / YouTube / BOOTH） | `index.html` の `.overlay__links` |
+| ワイプの色 | `style.css` の `--wipe-1`（赤）/ `--wipe-2`（黒） |
+| 左上ロゴの大きさ | `style.css` の `--logo-h` |
+
+## HTML スライドの仕組み
+
+HTML は iframe で表示します。`slides/` の2つのファイルには、スライドショーと連携する数行を入れています。
+
+- 表示されたら親から `{teaser:'play'}` が届き、頭から再生
+- 隠れたら `{teaser:'pause'}` で描画を止める
+- 準備ができたら `{teaser:'ready', duration}` を親に送る。円はこの長さに合わせて進む
+
+単体で開いたとき（iframe の外）は連携せず、それぞれループ再生します。
+
+## 動画について
+
+### 春が手を振る MV ハイライト
+
+MAIN_v03_1022.mov（63秒）から、次の3つを 0.5秒のクロスフェードでつないだ 28.1秒です。最後は音をフェードアウトしています。
+
+| # | 元の映像の位置 | 内容 |
+|---|---|---|
+| 1 | 0:08.5–0:12.0 | タイトル「春が手を振る」が書かれる → イラスト |
+| 2 | 0:33.0–0:45.6 | 頬を染めるアップ → 手を振る子 → 教室の3人 → シルエット |
+| 3 | 0:47.6–1:00.6 | サビ「ココロ気づけば 桜色」→ タイトル → 光 → 「キミは特別な季節でした」 |
+
+元が 640×360 なので、lanczos で 1280×720 に拡大しています（約8MB）。**フル解像度の書き出しがあれば、同じ区間で作り直すとかなりきれいになります。**
+
+### はじまりの予感 Studio Recording ハイライト
+
+元の映像（2分）から、次の5カットを 0.5秒のクロスフェードでつないだ 27.5秒のハイライトです。最後は音をフェードアウトしています。
+
+| # | 元の映像の位置 | 内容 |
+|---|---|---|
+| 1 | 0:28.5–0:34.5 | バイオリン手元のアップ |
+| 2 | 1:02.0–1:10.0 | 演奏の全身ショット（曲のピーク） |
+| 3 | 1:24.0–1:29.0 | 手元の多重露光 |
+| 4 | 1:33.5–1:38.0 | 別アングルの演奏 |
+| 5 | 1:43.5–1:49.5 | 録り終えて喜ぶ場面 |
+
+H.264 1080p / AAC 160kbps / faststart、約14MB。自動再生はミュートで始まり、**SOUND** を押すと音が出ます。
+
+別のカットで作り直すときの手順（各カットを書き出してから、xfade でつなぐ）:
+
+```bash
+# 1カットずつ書き出し（-ss 開始秒、-t 長さ）
+ffmpeg -ss 28.5 -i original.mp4 -t 6 -c:v libx264 -crf 14 -preset veryfast -r 30 -c:a pcm_s16le cut0.mkv
+# … cut1〜cut4 も同様に。つなぎは xfade（映像）と acrossfade（音声）
+```
+
+## 注意
+
+- キービジュアルは 1024×576 なので、大きい画面では少しぼやけます。高解像度版があれば同じファイル名で差し替えてください
+- ロゴモーションは three.js r128 を CDN（cdnjs / jsDelivr）から読み込んでいます
+- `prefers-reduced-motion` が有効な環境では、文字スクロール・ワイプ・動画の自動再生を止めます（HTML スライドは完成形の静止画になります）

@@ -1,0 +1,537 @@
+/* =========================================================
+   Teaser page — vertical marquee + wipe slideshow
+   依存ライブラリなし（Web Animations API を使用）
+   ========================================================= */
+(() => {
+  'use strict';
+
+  /* ---------- 設定 ---------- */
+  const DEFAULTS = {
+    slides: [],             // [{ src: 'images/01.jpg', alt: '...' }, { src: 'movies/02.mp4', poster: '...' }, ...]
+    placeholderCount: 8,    // slides が空のときに生成するダミー枚数
+    duration: 5000,         // 画像1枚あたりの表示時間（円が描き終わるまで, ms）
+    randomStart: false,     // true で開始画像をランダムに
+    videoTimeout: 8000,     // 動画の読み込み待ちの上限（超えたら飛ばす, ms）
+    embedTimeout: 12000,    // HTML（iframe）スライドの読み込み待ちの上限（ms）
+    wipe: {
+      inDuration: 250,      // 板が覆うまで
+      outDuration: 360,     // 板が抜けるまで
+      stagger: 100,         // 赤→黒の時間差
+      hold: 150,            // 覆った状態で止まる時間
+      easeIn: 'cubic-bezier(0.76, 0, 0.24, 1)',
+      easeOut: 'cubic-bezier(0.33, 1, 0.68, 1)',
+    },
+    circleEase: 'cubic-bezier(0.45, 0, 0.55, 1)',
+  };
+
+  const user = window.TEASER_CONFIG || {};
+  const CONFIG = {
+    ...DEFAULTS,
+    ...user,
+    wipe: { ...DEFAULTS.wipe, ...(user.wipe || {}) },
+  };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* =======================================================
+     1. Marquee（左カラムの無限スクロール文字）
+     ======================================================= */
+
+  function buildMarquee(el) {
+    const track = $('.marquee__track', el);
+    $$('[data-clone]', track).forEach((n) => n.remove());
+
+    const item = track.firstElementChild;
+    const vertical = getComputedStyle(item).writingMode.startsWith('vertical');
+    const rect = item.getBoundingClientRect();
+    const itemLen = vertical ? rect.height : rect.width;
+    const boxLen = vertical ? el.clientHeight : el.clientWidth;
+    if (!itemLen || !boxLen) return;
+
+    // 1コピー分ずらしたときに継ぎ目が見えないよう、画面＋1つ分複製
+    const copies = Math.ceil(boxLen / itemLen) + 1;
+    for (let i = 1; i < copies; i++) {
+      const clone = item.cloneNode(true);
+      clone.dataset.clone = '';
+      track.appendChild(clone);
+    }
+
+    const speed = parseFloat(el.dataset.speed) || 20; // px / 秒
+    track.style.setProperty('--distance', `${itemLen}px`);
+    track.style.setProperty('--duration', `${itemLen / speed}s`);
+  }
+
+  function setupMarquees() {
+    const marquees = $$('.marquee');
+    const buildAll = () => marquees.forEach(buildMarquee);
+    buildAll();
+
+    let timer;
+    window.addEventListener('resize', () => {
+      clearTimeout(timer);
+      timer = setTimeout(buildAll, 150);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(buildAll);
+    }
+  }
+
+  /* =======================================================
+     2. スライド（画像 / 動画 / HTML）の準備
+     ======================================================= */
+
+  const VIDEO_RE = /\.(mp4|m4v|webm|mov)(\?|#|$)/i;
+  const EMBED_RE = /\.html?(\?|#|$)/i;
+
+  function normalizeSlide(s) {
+    const o = typeof s === 'string' ? { src: s } : { ...s };
+    o.type = o.type
+      || (VIDEO_RE.test(o.src) || /^data:video\//.test(o.src) ? 'video'
+        : EMBED_RE.test(o.src) ? 'embed' : 'image');
+    return o;
+  }
+
+  function createMediaElement(slide) {
+    let el;
+    if (slide.type === 'video') {
+      el = document.createElement('video');
+      // 自動再生の条件：ミュート + インライン再生
+      el.muted = true;
+      el.defaultMuted = true;
+      el.playsInline = true;
+      el.setAttribute('muted', '');
+      el.setAttribute('playsinline', '');
+      el.setAttribute('disablepictureinpicture', '');
+      el.setAttribute('disableremoteplayback', '');
+      el.preload = 'metadata';
+      if (slide.poster) el.poster = slide.poster;
+      if (slide.alt) el.setAttribute('aria-label', slide.alt);
+      el.src = slide.src;
+    } else if (slide.type === 'embed') {
+      // HTML（WebGL モーション等）を iframe で表示。src は prepare() で入れる
+      el = document.createElement('iframe');
+      el.title = slide.alt || 'slide';
+      el.setAttribute('tabindex', '-1');
+      el.setAttribute('scrolling', 'no');
+      el.setAttribute('allow', 'autoplay');
+    } else {
+      el = document.createElement('img');
+      el.decoding = 'async';
+      el.alt = slide.alt || '';
+    }
+    if (slide.position) el.style.objectPosition = slide.position; // トリミング位置（例: '60% 50%'）
+    el.className = 'slideshow__item';
+    return el;
+  }
+
+  function prepareImage(item) {
+    return new Promise((resolve) => {
+      const img = item.el;
+      img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(true));
+      img.onerror = () => resolve(false);
+      img.src = item.src;
+    });
+  }
+
+  function prepareVideo(item) {
+    return new Promise((resolve) => {
+      const v = item.el;
+      if (v.readyState >= 3) return resolve(true);
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        v.removeEventListener('canplay', onReady);
+        v.removeEventListener('error', onError);
+        resolve(ok);
+      };
+      const onReady = () => finish(true);
+      const onError = () => finish(false);
+      v.addEventListener('canplay', onReady);
+      v.addEventListener('error', onError);
+      const timer = setTimeout(() => finish(v.readyState >= 2), CONFIG.videoTimeout);
+      v.preload = 'auto';
+      v.load();
+    });
+  }
+
+  // HTML スライド：{teaser:'ready'} を受け取れば「再生制御できるページ」として扱う
+  function prepareEmbed(item) {
+    return new Promise((resolve) => {
+      const f = item.el;
+      let done = false;
+      let grace = 0;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        clearTimeout(grace);
+        resolve(ok);
+      };
+      window.addEventListener('message', (e) => {
+        if (e.source !== f.contentWindow || !e.data || e.data.teaser !== 'ready') return;
+        item.controllable = true;
+        if (e.data.duration) item.embedDuration = e.data.duration;
+        finish(true);
+      });
+      // 連携に対応していない普通のページは、読み込み後少し待って表示
+      f.addEventListener('load', () => { grace = setTimeout(() => finish(true), 2000); }, { once: true });
+      const timer = setTimeout(() => finish(false), CONFIG.embedTimeout);
+      f.src = item.src;
+    });
+  }
+
+  // 同じスライドを二重に読み込まないよう Promise を使い回す
+  function prepare(item) {
+    if (!item.ready) {
+      item.ready = item.type === 'video' ? prepareVideo(item)
+        : item.type === 'embed' ? prepareEmbed(item)
+        : prepareImage(item);
+    }
+    return item.ready;
+  }
+
+  /* =======================================================
+     3. Slideshow
+     ======================================================= */
+
+  function createSlideshow(slides) {
+    const media = $('.slideshow__media');
+    const wipe1 = $('.slideshow__wipe--1');
+    const wipe2 = $('.slideshow__wipe--2');
+    const circle = $('.hud__circle circle');
+    const numCurrent = $('.hud__num--current');
+    const numTotal = $('.hud__num--total');
+    const overlay = $('.overlay');
+    const soundBtn = $('.sound');
+    const soundLabel = soundBtn && $('.sound__label', soundBtn);
+
+    const LEN = 2 * Math.PI * circle.r.baseVal.value;
+    circle.style.setProperty('--len', LEN);
+    numTotal.textContent = slides.length;
+
+    // スライドごとに要素を1つ作って重ね、表示中のものだけ見せる
+    const items = slides.map((s) => {
+      const item = { ...s, el: createMediaElement(s), ready: null, playing: null };
+      media.appendChild(item.el);
+      return item;
+    });
+    // 画像は最初に全部先読み、動画は「次に出す1本」だけ先読み（通信量を抑える）
+    items.forEach((it) => { if (it.type === 'image') prepare(it); });
+
+    let index = CONFIG.randomStart ? Math.floor(Math.random() * items.length) : 0;
+    let drawOn = true;          // true: 円を描く / false: 円を消す（交互）
+    let circleAnim = null;
+    let active = null;
+    let soundOn = false;        // SOUND ボタンの状態（ページ内で共通）
+
+    // HTML スライドへの指示（play / pause）
+    const tell = (item, cmd) => {
+      try { item.el.contentWindow.postMessage({ teaser: cmd }, '*'); } catch (e) { /* noop */ }
+    };
+
+    const playVideo = (item) => {
+      const v = item.el;
+      v.loop = !!item.duration || items.length < 2;  // 秒数指定 or 1本だけならループ
+      v.muted = !(soundOn && item.sound);
+      v.volume = 1;
+      if (reduceMotion.matches) return Promise.resolve(false);
+      try { v.currentTime = 0; } catch (e) { /* noop */ }
+      const p = v.play();
+      if (!p) return Promise.resolve(true);
+      // 音ありで拒否されたらミュートで再挑戦。それも駄目なら false（静止画扱い）
+      return p.then(() => true, () => {
+        if (v.muted) return false;
+        v.muted = true;
+        soundOn = false;
+        updateSoundUI();
+        return v.play().then(() => true, () => false);
+      });
+    };
+
+    const fadeOutAudio = (v, ms) => {
+      if (v.muted) return;
+      const start = performance.now();
+      const v0 = v.volume;
+      const step = (now) => {
+        const k = Math.min(1, Math.max(0, (now - start) / ms));
+        v.volume = Math.min(1, Math.max(0, v0 * (1 - k)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    function updateSoundUI() {
+      if (!soundBtn) return;
+      const visible = !!(active && active.type === 'video' && active.sound && !reduceMotion.matches);
+      soundBtn.classList.toggle('is-visible', visible);
+      soundBtn.classList.toggle('is-on', soundOn);
+      soundBtn.setAttribute('aria-pressed', String(soundOn));
+      soundBtn.tabIndex = visible ? 0 : -1;
+      if (soundLabel) soundLabel.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
+    }
+
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        if (active && active.type === 'video') {
+          const v = active.el;
+          v.muted = !(soundOn && active.sound);
+          v.volume = 1;
+          if (v.paused && !v.ended && !reduceMotion.matches) v.play().catch(() => {});
+        }
+        updateSoundUI();
+      });
+    }
+
+    const show = (i) => {
+      const item = items[i];
+      if (active && active !== item) {
+        active.el.classList.remove('is-active');
+        if (active.type === 'video') {
+          active.el.pause();
+          try { active.el.currentTime = 0; } catch (e) { /* noop */ }
+        } else if (active.type === 'embed') {
+          tell(active, 'pause');
+        }
+      }
+      item.el.classList.add('is-active');
+      // 素材側にロゴ・テロップが入っているスライドでは、サイト側のロゴとリンクを隠す
+      if (overlay) overlay.classList.toggle('is-clean', !!item.cleanOverlay);
+      item.playing = item.type === 'video' ? playVideo(item) : null;
+      if (item.type === 'embed') tell(item, 'play');   // 頭から再生
+      item.shownAt = performance.now();
+      numCurrent.textContent = i + 1;
+      active = item;
+      updateSoundUI();
+    };
+
+    // 時間ベースの円アニメーション（画像、または秒数指定の動画）
+    const progressByTime = (from, to, duration) => {
+      const anim = circle.animate(
+        [{ strokeDashoffset: `${from}px` }, { strokeDashoffset: `${to}px` }],
+        { duration, easing: CONFIG.circleEase, fill: 'forwards' }
+      );
+      if (circleAnim) circleAnim.cancel();
+      circleAnim = anim;
+      return anim.finished;
+    };
+
+    // 再生位置ベースの円アニメーション（動画を最後まで流す場合）
+    const progressByVideo = (v, from, to) => new Promise((resolve) => {
+      const set = (f) => { circle.style.strokeDashoffset = `${from + (to - from) * f}px`; };
+      if (circleAnim) { set(0); circleAnim.cancel(); circleAnim = null; }
+      let raf = 0;
+      let safety = 0;
+      const tick = () => {
+        if (v.duration && isFinite(v.duration)) set(Math.min(1, v.currentTime / v.duration));
+        raf = requestAnimationFrame(tick);
+      };
+      const end = () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(safety);
+        v.removeEventListener('ended', end);
+        set(1);
+        resolve();
+      };
+      v.addEventListener('ended', end);
+      // ended が来ない場合の保険（再生が止まった等）
+      if (isFinite(v.duration)) safety = setTimeout(end, (v.duration - v.currentTime) * 1000 + 4000);
+      tick();
+    });
+
+    // 円のプログレス：描く(LEN→0) と 消す(0→-LEN) を交互に
+    const progress = async (item) => {
+      const from = drawOn ? LEN : 0;
+      const to = drawOn ? 0 : -LEN;
+      drawOn = !drawOn;
+      if (item.type === 'video' && !item.duration && (await item.playing)) {
+        return progressByVideo(item.el, from, to);
+      }
+      if (item.type === 'embed') {
+        // HTML は表示した瞬間から再生が始まっているので、その分を差し引く
+        const total = item.duration || item.embedDuration || CONFIG.duration;
+        return progressByTime(from, to, Math.max(400, total - (performance.now() - item.shownAt)));
+      }
+      return progressByTime(from, to, item.duration || CONFIG.duration);
+    };
+
+    // 赤→黒の板が左から覆い、スライドを差し替え、右へ抜ける
+    const wipeTo = async (next) => {
+      if (reduceMotion.matches) { show(next); return; }
+
+      const w = CONFIG.wipe;
+      if (active && active.type === 'video') fadeOutAudio(active.el, w.inDuration + w.stagger);
+      const IN = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'translate3d(0,0,0)' }];
+      const OUT = [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(100%,0,0)' }];
+      const outStart = w.inDuration + w.stagger + w.hold;
+      const opt = (duration, delay, easing) => ({ duration, delay, easing, fill: 'forwards' });
+
+      const anims = [
+        wipe1.animate(IN, opt(w.inDuration, 0, w.easeIn)),
+        wipe2.animate(IN, opt(w.inDuration, w.stagger, w.easeIn)),
+        wipe1.animate(OUT, opt(w.outDuration, outStart - w.stagger, w.easeOut)),
+        wipe2.animate(OUT, opt(w.outDuration, outStart, w.easeOut)),
+      ];
+
+      await anims[1].finished;   // 完全に覆われた
+      show(next);                // 動画はここで再生開始（板の裏で動き出す）
+      await anims[3].finished;   // 抜け切った
+      anims.forEach((a) => a.cancel()); // CSS の初期位置（左外）に戻す
+    };
+
+    // 読み込みに失敗したスライドは飛ばす
+    const nextReady = async (from) => {
+      for (let step = 1; step <= items.length; step++) {
+        const i = (from + step) % items.length;
+        if (await prepare(items[i])) return i;
+      }
+      return -1;
+    };
+
+    // タブに戻ったとき、ブラウザに止められた動画を再開
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !active || active.type !== 'video') return;
+      const v = active.el;
+      if (v.paused && !v.ended && !reduceMotion.matches) v.play().catch(() => {});
+    });
+
+    const run = async () => {
+      if (!(await prepare(items[index]))) index = await nextReady(index);
+      if (index < 0) return console.warn('[teaser] スライドを1つも読み込めませんでした');
+      show(index);
+      if (items.length < 2) return progress(items[index]);
+      for (;;) {
+        const upcoming = nextReady(index);   // 表示中に次を読み込んでおく
+        await progress(items[index]);
+        const next = await upcoming;
+        if (next !== index) await wipeTo(next);
+        index = next;
+      }
+    };
+
+    return { run };
+  }
+
+  /* =======================================================
+     4. ダミー画像（slides が空のとき用）
+     ======================================================= */
+
+  function rng(seed) {
+    return () => {
+      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const PALETTES = [
+    { bg: '#efede8', ink: '#141414', a: '#e5173f', b: '#1f4bff', dark: false },
+    { bg: '#0f0f12', ink: '#f2f2f2', a: '#ff2d78', b: '#20e3e3', dark: true },
+    { bg: '#d8e021', ink: '#141414', a: '#141414', b: '#ffffff', dark: false },
+    { bg: '#17173a', ink: '#ececec', a: '#ffb400', b: '#ff4f5e', dark: true },
+    { bg: '#f4f4f4', ink: '#111111', a: '#db0000', b: '#111111', dark: false },
+    { bg: '#06372f', ink: '#e8f4ef', a: '#f25c2a', b: '#9ef0c9', dark: true },
+    { bg: '#ffd9e2', ink: '#1d1030', a: '#6a2cff', b: '#ff2e63', dark: false },
+    { bg: '#111111', ink: '#f5f5f5', a: '#ffffff', b: '#db0000', dark: true },
+  ];
+
+  function drawPlaceholder(i, total) {
+    const W = 1600, H = 1200;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const p = PALETTES[i % PALETTES.length];
+    const r = rng(i * 7919 + 13);
+
+    g.fillStyle = p.bg;
+    g.fillRect(0, 0, W, H);
+
+    // 斜めストライプ
+    g.save();
+    g.translate(W / 2, H / 2);
+    g.rotate(-Math.PI / 5 + r() * 0.4);
+    g.fillStyle = p.b;
+    g.globalAlpha = 0.18;
+    for (let x = -W; x < W; x += 46) g.fillRect(x, -H, 14, H * 2);
+    g.restore();
+    g.globalAlpha = 1;
+
+    // ハーフトーンの円
+    const halftone = (cx, cy, rad, color, step) => {
+      g.fillStyle = color;
+      for (let y = cy - rad; y < cy + rad; y += step) {
+        for (let x = cx - rad; x < cx + rad; x += step) {
+          const d = Math.hypot(x - cx, y - cy) / rad;
+          if (d >= 1) continue;
+          g.beginPath();
+          g.arc(x, y, (1 - d * 0.85) * step * 0.5, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    };
+    halftone(W * (0.55 + r() * 0.3), H * (0.3 + r() * 0.4), 380 + r() * 160, p.a, 20);
+    halftone(W * (0.1 + r() * 0.3), H * (0.6 + r() * 0.3), 200 + r() * 120, p.b, 16);
+
+    // 大きな番号（RGBずれ風）
+    const label = String(i + 1).padStart(2, '0');
+    g.font = '900 640px "Inter Tight", "Helvetica Neue", Arial, sans-serif';
+    g.textBaseline = 'alphabetic';
+    const tx = W * 0.2, ty = H * 0.78;
+    g.globalCompositeOperation = p.dark ? 'screen' : 'multiply';
+    g.fillStyle = p.dark ? '#ff0050' : '#00d8ff';
+    g.fillText(label, tx - 10, ty);
+    g.fillStyle = p.dark ? '#00e1ff' : '#ff2a55';
+    g.fillText(label, tx + 10, ty);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = p.ink;
+    g.fillText(label, tx, ty);
+
+    // 走査線
+    g.fillStyle = p.dark ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.95)';
+    g.fillRect(0, H * (0.25 + r() * 0.5), W, 2);
+
+    // 注記
+    g.font = '700 30px "Inter Tight", Arial, sans-serif';
+    g.fillStyle = p.ink;
+    g.textAlign = 'center';
+    g.fillText(`PLACEHOLDER ${label} / ${String(total).padStart(2, '0')}  —  replace with your artwork`, W / 2, H * 0.16);
+
+    return new Promise((resolve) => c.toBlob((b) => resolve(URL.createObjectURL(b)), 'image/jpeg', 0.9));
+  }
+
+  async function makePlaceholders(n) {
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([
+        document.fonts.load('900 100px "Inter Tight"').catch(() => {}),
+        wait(1500),
+      ]);
+    }
+    const urls = [];
+    for (let i = 0; i < n; i++) urls.push(await drawPlaceholder(i, n));
+    return urls.map((src, i) => ({ src, alt: `Placeholder ${i + 1}` }));
+  }
+
+  /* =======================================================
+     Boot
+     ======================================================= */
+
+  async function init() {
+    setupMarquees();
+    const slides = CONFIG.slides && CONFIG.slides.length
+      ? CONFIG.slides
+      : await makePlaceholders(CONFIG.placeholderCount);
+    createSlideshow(slides.map(normalizeSlide)).run();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

@@ -33,8 +33,17 @@
 <body>
   <main class="teaser">
 
-    <!-- 左カラム：縦書きの無限スクロール文字 -->
-    <aside class="teaser__aside" aria-hidden="true">
+    <!-- 左カラム：縦書きの無限スクロール文字（クリックで INDEX、‹ で閉じる） -->
+    <aside class="teaser__aside" id="aside">
+      <div class="aside__bar">
+        <button class="aside__btn aside__btn--index" type="button" aria-controls="index" aria-expanded="false">
+          <span class="aside__burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="aside__btn-text">INDEX</span>
+        </button>
+        <button class="aside__btn aside__btn--close" type="button" aria-controls="aside" aria-expanded="true" aria-label="左のカラムを閉じる">
+          <span class="chev chev--close" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="aside__marquees" aria-hidden="true" title="クリックで INDEX を開く">
       <div class="marquee marquee--sub" data-speed="15" data-reverse>
         <div class="marquee__track">
           <span class="marquee__item">Turn Fantasy into the Real.<i class="star"></i>Music IP<i class="star"></i>Composer Production<i class="star"></i>App Development<i class="star"></i>Anime &amp; Game<i class="star"></i>Music Video<i class="star"></i></span>
@@ -50,7 +59,13 @@
           <span class="marquee__item">Now Making a Game<i class="star"></i>Music IP<i class="star"></i>Composer Production<i class="star"></i>Anime &amp; Game<i class="star"></i>Music Video<i class="star"></i></span>
         </div>
       </div>
+      </div>
     </aside>
+
+    <!-- 左カラムを閉じたときに出る「開く」タブ -->
+    <button class="aside-tab" type="button" aria-controls="aside" aria-label="左のカラムを開く" tabindex="-1">
+      <span class="chev chev--open" aria-hidden="true"></span><span class="aside-tab__text">FRATINO</span>
+    </button>
 
     <h1 class="visually-hidden">Fratino Entertainment — Turn Fantasy into the Real.</h1>
 
@@ -81,7 +96,7 @@
           <span class="sound__label">SOUND OFF</span>
         </button>
 
-        <div class="hud">
+        <div class="hud" role="button" tabindex="0" aria-label="次のスライドへ" title="次のスライドへ">
           <svg class="hud__circle" viewBox="0 0 60 60" aria-hidden="true">
             <circle cx="30" cy="30" r="29.5"/>
           </svg>
@@ -100,6 +115,22 @@
       </div>
     </div>
 
+
+    <!-- INDEX（作品一覧）。左カラムのクリックで開く -->
+    <div class="index" id="index" role="dialog" aria-modal="true" aria-labelledby="index-title" hidden>
+      <div class="index__backdrop" data-close></div>
+      <nav class="index__panel" aria-label="作品一覧">
+        <div class="index__head">
+          <h2 class="index__title" id="index-title">INDEX</h2>
+          <button class="index__close" type="button" aria-label="閉じる" data-close></button>
+        </div>
+        <ol class="index__list"></ol>
+        <div class="index__foot">
+          <ul class="index__links"></ul>
+          <p class="index__tag">Fratino Entertainment — Turn Fantasy into the Real.</p>
+        </div>
+      </nav>
+    </div>
   </main>
 
   <!--
@@ -112,16 +143,17 @@
     window.TEASER_CONFIG = {
       slides: [
         // 1. Fratino ロゴモーション（15秒。表示されるたびに頭から再生）
-        { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション' },
+        { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション', title: 'Fratino Logo Motion', kind: 'MOTION GRAPHICS' },
 
         // 2. 春が手を振る キービジュアル
-        { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%' },
+        { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%', title: '春が手を振る', kind: 'KEY VISUAL' },
 
         // 3. 春が手を振る MV ハイライト（28秒 / SOUND ボタンで音を出せる）
         {
           src: 'movies/haru-ga-te-wo-furu-mv-highlight.mp4',
           poster: 'images/haru-ga-te-wo-furu-mv-poster.jpg',
           alt: '春が手を振る MV ハイライト',
+          title: '春が手を振る', kind: 'MUSIC VIDEO',
           sound: true,
           cleanOverlay: true,   // 左下の歌詞テロップとリンクが重なるので隠す
         },
@@ -131,6 +163,7 @@
           src: 'movies/hajimari-no-yokan-highlight.mp4',
           poster: 'images/hajimari-no-yokan-poster.jpg',
           alt: 'はじまりの予感 Studio Recording ハイライト',
+          title: 'はじまりの予感', kind: 'STUDIO RECORDING',
           sound: true,
           cleanOverlay: true,   // 映像内に Fratino ロゴとテロップがあるので、サイト側のロゴ・リンクを隠す
         },
@@ -140,6 +173,7 @@
           src: 'movies/drum-supps-highlight.mp4',
           poster: 'images/drum-supps-poster.jpg',
           alt: 'DRUM SUPPS 紹介映像',
+          title: 'DRUM SUPPS', kind: 'APP DEVELOPMENT',
           cleanOverlay: true,
           credit: {
             label: 'FRATINO WORKS / APP DEVELOPMENT',
@@ -152,7 +186,7 @@
         },
 
         // 6. ドット絵「WE'RE MAKING A GAME.」（14秒。文言は slides/pixel-game.html の TEXT で変更）
-        { src: 'slides/pixel-game.html', alt: "We're making a game — Fratino" },
+        { src: 'slides/pixel-game.html', alt: "We're making a game — Fratino", title: "We're Making a Game", kind: 'GAME — IN DEVELOPMENT' },
       ],
       // duration: 5000,       // 画像1枚の表示時間(ms)
     };

@@ -1,13 +1,14 @@
 # Fratino ティーザーページ
 
 左に縦書きの文字が流れ、右のスライドショーが赤と黒の板で切り替わるティーザーページです（lam-illust.com の動きを再実装）。
-スライドは次の5つです。
+スライドは次の6つです。
 
 1. **Fratino ロゴモーション**（`slides/fratino-hero.html`、15秒。表示されるたびに頭から再生）
 2. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒）
 3. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる）
-4. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
-5. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
+4. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
+5. **DRUM SUPPS 紹介映像ハイライト**（`movies/drum-supps-highlight.mp4`、10秒・音なし。「開発ディレクション / 開発」のクレジットとサービスサイトへのリンク付き）
+6. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
 
 ## ファイル構成
 
@@ -21,12 +22,25 @@ images/fratino-wordmark.png   … 左上のロゴ（白抜き。背景に合わ�
 images/haru-ga-te-wo-furu.jpg … キービジュアル
 images/haru-ga-te-wo-furu-mv-poster.jpg … MV の poster
 images/hajimari-no-yokan-poster.jpg … レコーディング映像の poster
+images/drum-supps-poster.jpg … DRUM SUPPS の poster
+images/og.jpg / favicon.png / apple-touch-icon.png … SNS シェア画像・アイコン
 movies/haru-ga-te-wo-furu-mv-highlight.mp4 … MV のハイライト（約8MB）
+movies/drum-supps-highlight.mp4 … DRUM SUPPS のハイライト（約1.6MB）
 movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイライト（約14MB）
 ```
 
 サーバーにフォルダごとアップすれば動きます。
 ローカルで確認するときは、フォルダ内で `npx serve .` を実行して表示された URL を開いてください（Chrome なら index.html をダブルクリックでも動きます）。
+
+## 操作
+
+| 操作 | 動き |
+|---|---|
+| 左カラム上部の **≡ INDEX** / 文字の部分をクリック | 作品一覧（INDEX）が開く。作品名をクリックするとワイプでそのスライドへ。Esc か × で閉じる |
+| 左カラム上部の **‹**（スマホは下の帯の **∨**） | 左カラムを閉じてスライドを全面に。画面の端の **FRATINO** タブで開き直す。閉じた状態はブラウザが覚える |
+| 右下の円 | 次のスライドへ |
+
+INDEX に出る名前と種類は、各スライドの `title` と `kind` です。
 
 ## スライドの指定（index.html の `TEASER_CONFIG`）
 
@@ -38,7 +52,10 @@ movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイ�
 | `poster` | 動画の読み込み前・自動再生できないときに出す画像 |
 | `sound: true` | 音のある動画。表示中だけ **SOUND OFF / ON** ボタンが出る |
 | `cleanOverlay: true` | 素材にロゴやテロップが焼き込まれている場合、そのスライドの間だけサイト側のロゴ・リンクを隠す |
-| `position` | トリミング位置（CSS の `object-position`）。スマホの縦画面で見せたい部分に合わせる |
+| `fit` | 収め方。`'auto'`（既定）は、画面と縦横比が大きく違うとき（切り取りが20%超）だけ全体を収め、余白に素材の色をぼかして敷く。`'cover'` で常に全面、`'contain'` で常に全体 |
+| `position` | 全面表示（cover）のときのトリミング位置（CSS の `object-position`） |
+| `credit` | 右上に出す担当クレジット。`{ label, title, role, note, url, linkText }`。`url` を入れるとリンクが付く（表示中だけ押せる） |
+| `title` / `kind` | INDEX に出す名前と種類（例：`'DRUM SUPPS'` / `'APP DEVELOPMENT'`） |
 | `alt` | 読み上げ用の説明 |
 
 ## ドット絵スライド（slides/pixel-game.html）
@@ -59,12 +76,17 @@ movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイ�
 | 変えたいもの | 場所 |
 |---|---|
 | 左の大きい文字（FRATINO ENTERTAINMENT） | `index.html` の `.marquee--main .marquee__item` |
-| 左の小さい文字（タグライン・事業内容・Now Making a Game） | `index.html` の `.marquee--sub .marquee__item`（2か所） |
+| 左の小さい文字（タグライン・事業内容・App Development・Now Making a Game） | `index.html` の `.marquee--sub .marquee__item`（2か所） |
 | 区切りの星（ロゴの星をドットにしたもの） | `style.css` の `.star`。色は `--accent` |
 | 流れる速さ・向き | 各 `.marquee` の `data-speed`（px/秒）、`data-reverse` |
 | 左下のリンク（X / YouTube / BOOTH） | `index.html` の `.overlay__links` |
 | ワイプの色 | `style.css` の `--wipe-1`（赤）/ `--wipe-2`（黒） |
 | 左上ロゴの大きさ | `style.css` の `--logo-h` |
+
+## 公開（GitHub Pages）
+
+`fratino-studio/fratino-studio.github.io` の main ブランチにこのフォルダの中身を置くと、`https://fratino-studio.github.io/` で公開されます。
+SNS シェア用のタグ（og:image など）はこの URL 前提で入れています。
 
 ## HTML スライドの仕組み
 
@@ -89,6 +111,19 @@ MAIN_v03_1022.mov（63秒）から、次の3つを 0.5秒のクロスフェー�
 | 3 | 0:47.6–1:00.6 | サビ「ココロ気づけば 桜色」→ タイトル → 光 → 「キミは特別な季節でした」 |
 
 元が 640×360 なので、lanczos で 1280×720 に拡大しています（約8MB）。**フル解像度の書き出しがあれば、同じ区間で作り直すとかなりきれいになります。**
+
+### DRUM SUPPS 紹介映像ハイライト
+
+intro-video.mp4（45秒）から、ロゴ → 演奏と楽譜画面 → 機能紹介 → 手元 → ロゴ の5カットを 0.3秒のクロスフェードでつないだ 9.9秒です。
+ナレーションが途中で切れるため音声は外しています。クレジットは index.html の `credit` で変えられます。
+
+| # | 元の映像の位置 | 内容 |
+|---|---|---|
+| 1 | 0:01.2–0:03.1 | DRUM SUPPS ロゴ |
+| 2 | 0:10.1–0:12.4 | ドラム演奏と楽譜の画面 |
+| 3 | 0:21.4–0:23.8 | スピード調整・プレイリスト機能 |
+| 4 | 0:30.3–0:32.5 | 叩いている手元 |
+| 5 | 0:41.7–0:44.0 | 最後のロゴ |
 
 ### はじまりの予感 Studio Recording ハイライト
 

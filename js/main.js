@@ -13,6 +13,8 @@
     randomStart: false,     // true で開始画像をランダムに
     videoTimeout: 8000,     // 動画の読み込み待ちの上限（超えたら飛ばす, ms）
     embedTimeout: 12000,    // HTML（iframe）スライドの読み込み待ちの上限（ms）
+    fit: 'auto',            // 画像・動画の収め方：'auto' | 'cover'（全面）| 'contain'（全体を収める）
+    maxCrop: 0.2,           // 'auto' のとき、切り取られる割合がこれを超えたら全体を収める（0.2 = 20%）
     wipe: {
       inDuration: 250,      // 板が覆うまで
       outDuration: 360,     // 板が抜けるまで
@@ -227,6 +229,57 @@
     let index = CONFIG.randomStart ? Math.floor(Math.random() * items.length) : 0;
     let drawOn = true;          // true: 円を描く / false: 円を消す（交互）
     let circleAnim = null;
+    let progressToken = 0;
+    let pending = null;         // INDEX や HUD から指定された移動先
+    let wake = null;            // 表示中の待ちを打ち切る関数
+    const listeners = [];       // スライドが切り替わったときの通知先
+
+    /* ---- 縦横比：画面と素材の比率が大きく違うときは全体を収め、余白は素材の色をぼかして敷く ---- */
+    const box = $('.teaser__visual');
+    const ambient = document.createElement('canvas');
+    ambient.className = 'slideshow__ambient';
+    ambient.width = 64; ambient.height = 36;
+    ambient.setAttribute('aria-hidden', 'true');
+    media.prepend(ambient);
+    const actx = ambient.getContext('2d');
+    let ambItem = null, ambRaf = 0, ambLast = 0;
+    const drawAmbient = (src) => { try { actx.drawImage(src, 0, 0, ambient.width, ambient.height); } catch (e) { /* noop */ } };
+    const stopAmbient = () => { cancelAnimationFrame(ambRaf); ambItem = null; };
+    const startAmbient = (it) => {
+      stopAmbient();
+      ambItem = it;
+      if (it.type === 'image' || it.el.readyState >= 2) drawAmbient(it.el);
+      if (it.type !== 'video') return;
+      const loop = (t) => {                     // 動画は 8fps 程度で色を追従
+        if (ambItem !== it) return;
+        if (t - ambLast > 120 && it.el.readyState >= 2) { ambLast = t; drawAmbient(it.el); }
+        ambRaf = requestAnimationFrame(loop);
+      };
+      ambRaf = requestAnimationFrame(loop);
+    };
+    const mediaSize = (it) => (it.type === 'video' ? [it.el.videoWidth, it.el.videoHeight]
+      : it.type === 'image' ? [it.el.naturalWidth, it.el.naturalHeight] : [0, 0]);
+    const applyFit = () => {
+      const it = active;
+      if (!it) return;
+      let contain = false;
+      if (it.type === 'image' || it.type === 'video') {
+        const mode = it.fit || CONFIG.fit;
+        if (mode === 'contain') contain = true;
+        else if (mode === 'auto') {
+          const [mw, mh] = mediaSize(it);
+          if (mw && mh && box.clientWidth && box.clientHeight) {
+            const r = box.clientWidth / box.clientHeight, m = mw / mh;
+            contain = Math.min(r, m) / Math.max(r, m) < 1 - CONFIG.maxCrop;
+          }
+        }
+      }
+      it.el.classList.toggle('is-contain', contain);
+      media.classList.toggle('has-ambient', contain);
+      if (contain) { if (ambItem !== it) startAmbient(it); } else stopAmbient();
+    };
+    if (window.ResizeObserver && box) new ResizeObserver(() => applyFit()).observe(box);
+    else window.addEventListener('resize', () => applyFit());
     let active = null;
     let soundOn = false;        // SOUND ボタンの状態（ページ内で共通）
 
@@ -308,6 +361,8 @@
       item.shownAt = performance.now();
       numCurrent.textContent = i + 1;
       active = item;
+      applyFit();
+      listeners.forEach((fn) => fn(i));
       updateSoundUI();
     };
 
@@ -323,12 +378,14 @@
     };
 
     // 再生位置ベースの円アニメーション（動画を最後まで流す場合）
-    const progressByVideo = (v, from, to) => new Promise((resolve) => {
-      const set = (f) => { circle.style.strokeDashoffset = `${from + (to - from) * f}px`; };
+    const progressByVideo = (v, from, to, token) => new Promise((resolve) => {
+      const live = () => token === progressToken;   // 途中で別のスライドに飛んだら手を引く
+      const set = (f) => { if (live()) circle.style.strokeDashoffset = `${from + (to - from) * f}px`; };
       if (circleAnim) { set(0); circleAnim.cancel(); circleAnim = null; }
       let raf = 0;
       let safety = 0;
       const tick = () => {
+        if (!live()) { end(); return; }
         if (v.duration && isFinite(v.duration)) set(Math.min(1, v.currentTime / v.duration));
         raf = requestAnimationFrame(tick);
       };
@@ -347,11 +404,12 @@
 
     // 円のプログレス：描く(LEN→0) と 消す(0→-LEN) を交互に
     const progress = async (item) => {
+      const token = ++progressToken;
       const from = drawOn ? LEN : 0;
       const to = drawOn ? 0 : -LEN;
       drawOn = !drawOn;
       if (item.type === 'video' && !item.duration && (await item.playing)) {
-        return progressByVideo(item.el, from, to);
+        return progressByVideo(item.el, from, to, token);
       }
       if (item.type === 'embed') {
         // HTML は表示した瞬間から再生が始まっているので、その分を差し引く
@@ -426,6 +484,14 @@
       if (v.paused && !v.ended && !reduceMotion.matches) v.play().catch(() => {});
     });
 
+    // 途中で飛ぶときは円を空にして、描くところからやり直す
+    const resetCircle = () => {
+      progressToken++;
+      if (circleAnim) { circleAnim.cancel(); circleAnim = null; }
+      circle.style.strokeDashoffset = `${LEN}px`;
+      drawOn = true;
+    };
+
     const run = async () => {
       if (!(await prepare(items[index]))) index = await nextReady(index);
       if (index < 0) return console.warn('[teaser] スライドを1つも読み込めませんでした');
@@ -434,14 +500,35 @@
       if (items.length < 2) return progress(items[index]);
       for (;;) {
         const upcoming = nextReady(index);   // 表示中に次を読み込んでおく
-        await progress(items[index]);
-        const next = await upcoming;
-        if (next !== index) await wipeTo(next);
-        index = next;
+        const skipped = new Promise((r) => { wake = r; });
+        if (pending !== null) wake();        // ワイプ中に指定があった
+        await Promise.race([progress(items[index]).catch(() => {}), skipped]);
+        wake = null;
+        let next;
+        if (pending !== null) {
+          const want = pending;
+          pending = null;
+          resetCircle();
+          next = (await prepare(items[want])) ? want : await nextReady(want);
+        } else {
+          next = await upcoming;
+        }
+        if (next >= 0 && next !== index) await wipeTo(next);
+        if (next >= 0) index = next;
       }
     };
 
-    return { run };
+    // 指定したスライドへ（INDEX・HUD から）
+    const goTo = (i) => {
+      if (i < 0 || i >= items.length) return;
+      if (i === index && pending === null) return;
+      pending = i;
+      if (wake) wake();
+    };
+    const next = () => goTo(((pending ?? index) + 1) % items.length);
+    const onChange = (fn) => { listeners.push(fn); if (active) fn(index); };
+
+    return { run, goTo, next, onChange, items, get index() { return index; } };
   }
 
   /* =======================================================
@@ -548,12 +635,122 @@
      Boot
      ======================================================= */
 
+  /* =======================================================
+     4.5 左カラムの操作（閉じる / INDEX）と HUD のクリック
+     ======================================================= */
+
+  function setupControls(show) {
+    const teaser = $('.teaser');
+    const btnIndex = $('.aside__btn--index');
+    const btnClose = $('.aside__btn--close');
+    const marquees = $('.aside__marquees');
+    const tab = $('.aside-tab');
+    const dlg = $('#index');
+    const hud = $('.hud');
+    const STORE = 'fratino:aside';
+
+    // ---- 閉じる / 開く ----
+    const setCollapsed = (on, save = true) => {
+      if (!teaser) return;
+      teaser.classList.toggle('is-collapsed', on);
+      if (btnClose) btnClose.setAttribute('aria-expanded', String(!on));
+      if (tab) { tab.tabIndex = on ? 0 : -1; tab.setAttribute('aria-hidden', String(!on)); }
+      // 幅が変わり終わったら文字スクロールを組み直す
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 600);
+      if (save) { try { localStorage.setItem(STORE, on ? 'closed' : 'open'); } catch (e) { /* noop */ } }
+    };
+    try { if (localStorage.getItem(STORE) === 'closed') setCollapsed(true, false); } catch (e) { /* noop */ }
+    if (tab && !teaser.classList.contains('is-collapsed')) tab.setAttribute('aria-hidden', 'true');
+    if (btnClose) btnClose.addEventListener('click', () => { setCollapsed(true); if (tab) tab.focus({ preventScroll: true }); });
+    if (tab) tab.addEventListener('click', () => { setCollapsed(false); if (btnClose) btnClose.focus({ preventScroll: true }); });
+
+    // ---- INDEX ----
+    if (dlg) {
+      const list = $('.index__list', dlg);
+      const links = $('.index__links', dlg);
+      let lastFocus = null;
+      let closeTimer = 0;
+
+      show.items.forEach((it, i) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'index__item';
+        b.style.setProperty('--i', i);
+        b.dataset.index = i;
+        const num = document.createElement('span'); num.className = 'index__num'; num.textContent = String(i + 1).padStart(2, '0');
+        const name = document.createElement('span'); name.className = 'index__name'; name.textContent = it.title || it.alt || `Slide ${i + 1}`;
+        const kind = document.createElement('span'); kind.className = 'index__kind'; kind.textContent = it.kind || it.type.toUpperCase();
+        b.append(num, name, kind);
+        b.addEventListener('click', () => { show.goTo(i); close(); });
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+      // サイト左下のリンクを INDEX にも並べる
+      $$('.overlay__links a').forEach((a) => {
+        const li = document.createElement('li');
+        li.appendChild(a.cloneNode(true));
+        links.appendChild(li);
+      });
+
+      const mark = (cur) => $$('.index__item', list).forEach((b) => {
+        const on = Number(b.dataset.index) === cur;
+        b.classList.toggle('is-current', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+      show.onChange(mark);
+
+      const open = () => {
+        clearTimeout(closeTimer);
+        lastFocus = document.activeElement;
+        dlg.hidden = false;
+        // 一度描画してからクラスを付けて、スライドインさせる
+        requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add('is-open')));
+        if (btnIndex) btnIndex.setAttribute('aria-expanded', 'true');
+        const cur = $('.index__item.is-current', list) || $('.index__item', list);
+        setTimeout(() => cur && cur.focus({ preventScroll: true }), 60);
+      };
+      function close() {
+        if (dlg.hidden) return;
+        dlg.classList.remove('is-open');
+        if (btnIndex) btnIndex.setAttribute('aria-expanded', 'false');
+        closeTimer = setTimeout(() => { dlg.hidden = true; }, reduceMotion.matches ? 0 : 560);
+        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+      }
+
+      if (btnIndex) btnIndex.addEventListener('click', open);
+      if (marquees) marquees.addEventListener('click', open);
+      $$('[data-close]', dlg).forEach((el) => el.addEventListener('click', close));
+      document.addEventListener('keydown', (e) => {
+        if (dlg.hidden) return;
+        if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+        if (e.key === 'Tab') {               // パネル内でフォーカスを回す
+          const f = $$('button, a[href]', dlg).filter((el) => el.offsetParent !== null);
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
+    }
+
+    // ---- HUD：クリックで次のスライドへ ----
+    if (hud) {
+      hud.addEventListener('click', () => show.next());
+      hud.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show.next(); }
+      });
+    }
+  }
+
   async function init() {
     setupMarquees();
     const slides = CONFIG.slides && CONFIG.slides.length
       ? CONFIG.slides
       : await makePlaceholders(CONFIG.placeholderCount);
-    createSlideshow(slides.map(normalizeSlide)).run();
+    const show = createSlideshow(slides.map(normalizeSlide));
+    setupControls(show);
+    show.run();
   }
 
   if (document.readyState === 'loading') {

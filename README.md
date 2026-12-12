@@ -62,7 +62,7 @@ INDEX に出る名前と種類は、各スライドの `title` と `kind` です
 | `cleanOverlay: true` | 素材にロゴやテロップが焼き込まれている場合、そのスライドの間だけサイト側のロゴ・リンクを隠す |
 | `fit` | 収め方。`'auto'`（既定）は、画面と縦横比が大きく違うとき（切り取りが20%超）だけ全体を収め、余白に素材の色をぼかして敷く。`'cover'` で常に全面、`'contain'` で常に全体 |
 | `position` | 全面表示（cover）のときのトリミング位置（CSS の `object-position`） |
-| `credit` | 右上に出すカード。`{ label, title, role, note, url, linkText }`。`url` でリンクが1つ、`links: [{ url, text }, …]` で複数並ぶ（表示中だけ押せる）。`low: true` で、映像が全面表示のときだけカードを少し下げる（映像の右上にロゴがあるとき用） |
+| `credit` | 右上に出すカード。`{ label, title, role, note, url, linkText }`。`url` でリンクが1つ、`links: [{ url, text }, …]` で複数並ぶ（表示中だけ押せる） |
 | `title` / `kind` | INDEX に出す名前と種類（例：`'DRUM SUPPS'` / `'APP DEVELOPMENT'`） |
 | `alt` | 読み上げ用の説明 |
 

@@ -294,7 +294,6 @@
       }
       it.el.classList.toggle('is-contain', contain);
       media.classList.toggle('has-ambient', contain);
-      if (creditEl) creditEl.classList.toggle('is-over-contain', contain);   // 全体表示中は映像の外にカードが出るのでずらさない
       if (contain) { if (ambItem !== it) startAmbient(it); } else stopAmbient();
     };
     if (window.ResizeObserver && box) new ResizeObserver(() => applyFit()).observe(box);
@@ -465,8 +464,6 @@
           return a;
         }));
       }
-      // low: true … 映像の右上にロゴがあるスライド用。全面表示のときだけカードを少し下げる
-      creditEl.classList.toggle('credit--low', !!c.low);
       creditEl.classList.add('is-visible');
     };
 

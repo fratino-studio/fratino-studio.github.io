@@ -580,10 +580,26 @@ iframe.slideshow__item { background: #02040f; }
 
 /* ---------- Sound toggle（音ありの動画スライドのときだけ表示） ---------- */
 
-.sound {
+.sound-ctrl {
   position: absolute;
-  right: calc(var(--inset) + 60px + 22px);
-  bottom: calc(var(--inset) + 22px);
+  right: calc(var(--inset) + 60px + 22px);   /* HUD の左（これまでと同じ位置） */
+  bottom: calc(var(--inset) + 30px);         /* HUD の高さの真ん中 */
+  transform: translateY(50%);
+  display: flex;
+  flex-direction: row-reverse;               /* スライダーは SOUND の左に伸びる */
+  align-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+.sound-ctrl.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.4s ease;
+}
+.sound {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -595,18 +611,51 @@ iframe.slideshow__item { background: #02040f; }
   font: 700 12px/1 var(--font-en);
   letter-spacing: 0.12em;
   cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
-}
-.sound.is-visible {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition: opacity 0.4s ease;
 }
 .sound:hover, .sound:focus-visible { opacity: 0.6; }
+
+/* 音量スライダー（細い線＋丸いつまみ。左側が今の音量）
+   ふだんは隠れていて、SOUND にカーソルを合わせると左に伸びる */
+.volume {
+  --v: 80%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: width 0.3s ease, margin 0.3s ease, opacity 0.25s ease;
+}
+.sound-ctrl:has(:focus-visible) .volume { width: 88px; margin-right: 12px; opacity: 1; }
+@media (hover: hover) {
+  .sound-ctrl:hover .volume { width: 88px; margin-right: 12px; opacity: 1; }
+}
+/* タッチの端末（カーソルがない）：音を ON にしている間だけ出す */
+@media (hover: none) {
+  .sound-ctrl.is-on .volume { width: 76px; margin-right: 10px; opacity: 1; }
+}
+.volume::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, currentColor var(--v), rgba(255, 255, 255, 0.32) var(--v));
+}
+.volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.volume::-moz-range-track { height: 2px; background: rgba(255, 255, 255, 0.32); }
+.volume::-moz-range-progress { height: 2px; background: currentColor; }
+.volume::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: currentColor; }
+.volume:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+.sound-ctrl.no-volume .volume { display: none; }
 
 .sound__bars {
   display: flex;
@@ -806,6 +855,70 @@ iframe.slideshow__item { background: #02040f; }
 .index__links a:hover, .index__links a:focus-visible { color: var(--accent); }
 .index__tag { margin: 0; font: 500 12px/1.5 var(--font-en); letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.55); }
 
+/* ---------- 前へ / 一時停止・再開 / 次へ（ページ数の円の真上・円と同じ幅） ---------- */
+
+.player {
+  position: absolute;
+  right: var(--inset);
+  bottom: calc(var(--inset) + 60px + 10px);
+  width: 60px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+.player__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.player__btn::after { content: ""; position: absolute; inset: -10px 0; }   /* 見た目は小さく、押せる範囲は広め */
+.player__btn:hover { opacity: 0.55; }
+.player__btn:focus-visible { outline: 1px solid currentColor; outline-offset: 1px; }
+.player__btn svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.player__icon--play { fill: currentColor !important; stroke: none !important; }
+.player__icon--play,
+.player__btn--pause.is-paused .player__icon--pause { display: none; }
+.player__btn--pause.is-paused .player__icon--play { display: block; }
+/* カーソルのある端末：ページ数（円）に重ねたときだけ出す。止めている間は出しっぱなし。
+   離れてもすぐには消さず、少し待ってから消す（円からボタンへ移るあいだに消えないように） */
+@media (hover: hover) {
+  .player {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.25s ease 0.35s, transform 0.25s ease 0.35s, visibility 0s linear 0.6s;
+  }
+  .hud:hover ~ .player,
+  .hud:focus-visible ~ .player,
+  .player:hover,
+  .player:has(:focus-visible),          /* キーボード操作中だけ（クリック後のフォーカスでは残さない） */
+  .player.is-paused {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
+  }
+}
+/* 一時停止中は円がゆっくり点滅 */
+.hud.is-paused .hud__circle { animation: hud-paused 1.6s ease-in-out infinite alternate; }
+@keyframes hud-paused { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .hud.is-paused .hud__circle { animation: none; opacity: 0.5; } }
+
 /* ---------- HUD (progress circle + counter) ---------- */
 
 .hud {
@@ -933,7 +1046,7 @@ iframe.slideshow__item { background: #02040f; }
   .credit__role  { font-size: 13px; }
   .credit__note  { font-size: 11px; }
   .credit__link  { font-size: 11px; }
-  .sound { right: var(--inset); bottom: calc(var(--inset) + 60px + 14px); }
+  .volume { height: 36px; }   /* 指で操作しやすい高さ */
 }
 
 /* ---------- スマホ横向き（高さが低い横長） ---------- */

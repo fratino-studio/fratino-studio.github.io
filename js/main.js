@@ -229,6 +229,8 @@
     const creditEl = $('.credit');
     const soundBtn = $('.sound');
     const soundLabel = soundBtn && $('.sound__label', soundBtn);
+    const soundCtrl = $('.sound-ctrl') || soundBtn;
+    const volumeEl = $('.volume');
 
     const LEN = 2 * Math.PI * circle.r.baseVal.value;
     circle.style.setProperty('--len', LEN);
@@ -300,6 +302,21 @@
     else window.addEventListener('resize', () => applyFit());
     let active = null;
     let soundOn = false;        // SOUND ボタンの状態（ページ内で共通）
+    // 一時停止：paused 中は自動で次へ進まない。
+    // held = 一時停止中に別のスライドへ移ったので、そのスライドの時間はまだ数え始めていない
+    // 音量（0〜1）。次に来たときも同じ音量になるよう保存
+    const VOL_KEY = 'fratino:volume';
+    let volume = 0.8;
+    try { const sv = parseFloat(localStorage.getItem(VOL_KEY)); if (sv >= 0 && sv <= 1) volume = sv; } catch (e) { /* noop */ }
+    // iPhone / iPad の Safari はページから音量を変えられない（本体のボタンで調整）ので、スライダーを出さない
+    const canSetVolume = (() => {
+      try { const a = document.createElement('audio'); a.volume = 0.5; return Math.abs(a.volume - 0.5) < 0.01; } catch (e) { return false; }
+    })();
+    if (soundCtrl && volumeEl && !canSetVolume) soundCtrl.classList.add('no-volume');
+    let paused = false;
+    let held = false;
+    let playWaiters = [];
+    const pauseListeners = [];
 
     // HTML スライドへの指示（play / pause）
     const tell = (item, cmd) => {
@@ -308,9 +325,9 @@
 
     const playVideo = (item) => {
       const v = item.el;
-      v.loop = !!item.duration || items.length < 2;  // 秒数指定 or 1本だけならループ
+      v.loop = !!item.duration || items.length < 2 || paused;  // 秒数指定 or 1本だけ or 一時停止中はループ
       v.muted = !(soundOn && item.sound);
-      v.volume = 1;
+      v.volume = volume;
       if (reduceMotion.matches) return Promise.resolve(false);
       try { v.currentTime = 0; } catch (e) { /* noop */ }
       const p = v.play();
@@ -337,25 +354,49 @@
       requestAnimationFrame(step);
     };
 
+    function paintVolume() {
+      if (!volumeEl) return;
+      const pct = Math.round(volume * 100);
+      volumeEl.value = pct;
+      volumeEl.style.setProperty('--v', `${pct}%`);
+      volumeEl.setAttribute('aria-valuetext', `${pct}%`);
+    }
     function updateSoundUI() {
       if (!soundBtn) return;
       const visible = !!(active && active.type === 'video' && active.sound && !reduceMotion.matches);
-      soundBtn.classList.toggle('is-visible', visible);
+      soundCtrl.classList.toggle('is-visible', visible);
       soundBtn.classList.toggle('is-on', soundOn);
+      soundCtrl.classList.toggle('is-on', soundOn);
       soundBtn.setAttribute('aria-pressed', String(soundOn));
       soundBtn.tabIndex = visible ? 0 : -1;
+      if (volumeEl) volumeEl.tabIndex = visible && canSetVolume ? 0 : -1;
       if (soundLabel) soundLabel.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
     }
+    // 表示中の動画に、今の音の設定をかける
+    const applySound = () => {
+      if (!active || active.type !== 'video') return;
+      const v = active.el;
+      v.muted = !(soundOn && active.sound);
+      v.volume = volume;
+      if (v.paused && !v.ended && !paused && !reduceMotion.matches) v.play().catch(() => {});
+    };
+    paintVolume();
 
     if (soundBtn) {
       soundBtn.addEventListener('click', () => {
         soundOn = !soundOn;
-        if (active && active.type === 'video') {
-          const v = active.el;
-          v.muted = !(soundOn && active.sound);
-          v.volume = 1;
-          if (v.paused && !v.ended && !reduceMotion.matches) v.play().catch(() => {});
-        }
+        if (soundOn && volume === 0) { volume = 0.5; paintVolume(); }   // 音量0のままONにしても聞こえないので戻す
+        applySound();
+        updateSoundUI();
+      });
+    }
+    if (volumeEl) {
+      volumeEl.addEventListener('input', () => {
+        volume = Math.min(1, Math.max(0, volumeEl.value / 100));
+        try { localStorage.setItem(VOL_KEY, String(volume)); } catch (e) { /* noop */ }
+        soundOn = volume > 0;                 // スライダーを動かしたら音を出す（0 なら消す）
+        paintVolume();
+        applySound();
         updateSoundUI();
       });
     }
@@ -415,8 +456,13 @@
         resolve();
       };
       v.addEventListener('ended', end);
-      // ended が来ない場合の保険（再生が止まった等）
-      if (isFinite(v.duration)) safety = setTimeout(end, (v.duration - v.currentTime) * 1000 + 4000);
+      // ended が来ない場合の保険（再生が止まった等）。一時停止中に来たら、残り時間で掛け直す
+      const arm = () => {
+        clearTimeout(safety);
+        if (!isFinite(v.duration)) return;
+        safety = setTimeout(() => { if (paused) arm(); else end(); }, (v.duration - v.currentTime) * 1000 + 4000);
+      };
+      arm();
       tick();
     });
 
@@ -432,7 +478,7 @@
       if (item.type === 'embed') {
         // HTML は表示した瞬間から再生が始まっているので、その分を差し引く
         const total = item.duration || item.embedDuration || CONFIG.duration;
-        return progressByTime(from, to, Math.max(400, total - (performance.now() - item.shownAt)));
+        return progressByTime(from, to, Math.max(1500, total - (performance.now() - item.shownAt)));
       }
       return progressByTime(from, to, item.duration || CONFIG.duration);
     };
@@ -507,7 +553,7 @@
 
     // タブに戻ったとき、ブラウザに止められた動画を再開
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden || !active || active.type !== 'video') return;
+      if (document.hidden || paused || !active || active.type !== 'video') return;
       const v = active.el;
       if (v.paused && !v.ended && !reduceMotion.matches) v.play().catch(() => {});
     });
@@ -530,7 +576,14 @@
         const upcoming = nextReady(index);   // 表示中に次を読み込んでおく
         const skipped = new Promise((r) => { wake = r; });
         if (pending !== null) wake();        // ワイプ中に指定があった
-        await Promise.race([progress(items[index]).catch(() => {}), skipped]);
+        if (paused && pending === null) {
+          // 一時停止中に移ってきたスライド：中身は流すが、時間は数えずに再生ボタンを待つ
+          held = true;
+          await Promise.race([new Promise((r) => playWaiters.push(r)), skipped]);
+          held = false;
+          if (pending === null) leaveHold(items[index]);
+        }
+        if (pending === null) await Promise.race([progress(items[index]).catch(() => {}), skipped]);
         wake = null;
         let next;
         let dir = 1;
@@ -548,6 +601,30 @@
       }
     };
 
+    // ---- 一時停止 / 再開 ----
+    const leaveHold = (item) => {
+      if (item.type === 'video') item.el.loop = !!item.duration || items.length < 2;
+    };
+    const setPaused = (on) => {
+      if (on === paused) return;
+      paused = on;
+      if (on) {
+        if (circleAnim) circleAnim.pause();
+        if (active && active.type === 'video') active.el.pause();
+        else if (active && active.type === 'embed') tell(active, 'pause');
+      } else if (held) {
+        const ws = playWaiters; playWaiters = [];
+        ws.forEach((r) => r());               // ここから時間を数え始める
+      } else {
+        if (circleAnim) circleAnim.play();
+        if (active && active.type === 'video' && !reduceMotion.matches) active.el.play().catch(() => {});
+        else if (active && active.type === 'embed') tell(active, 'resume');
+      }
+      pauseListeners.forEach((fn) => fn(paused));
+    };
+    const togglePause = () => setPaused(!paused);
+    const onPauseChange = (fn) => { pauseListeners.push(fn); fn(paused); };
+
     // 指定したスライドへ（INDEX・HUD から）
     const goTo = (i, dir = 1) => {
       if (i < 0 || i >= items.length) return;
@@ -560,7 +637,8 @@
     const prev = (dir = 1) => goTo(((pending ?? index) - 1 + items.length) % items.length, dir);
     const onChange = (fn) => { listeners.push(fn); if (active) fn(index); };
 
-    return { run, goTo, next, prev, onChange, items, get index() { return index; } };
+    return { run, goTo, next, prev, onChange, setPaused, togglePause, onPauseChange, items,
+      get index() { return index; }, get paused() { return paused; } };
   }
 
   /* =======================================================
@@ -774,7 +852,7 @@
     if (visual) {
       let sx = 0, sy = 0, st = 0, tracking = false;
       visual.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) { tracking = false; return; }
+        if (e.touches.length !== 1 || e.target.closest('button, a, input, [role="button"]')) { tracking = false; return; }
         tracking = true;
         sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
       }, { passive: true });
@@ -788,13 +866,37 @@
       }, { passive: true });
     }
 
-    // ---- キーボード：→ 次 / ← 前（INDEX が開いていないとき） ----
+    // ---- キーボード：→ 次 / ← 前 / スペース 一時停止・再開（INDEX が開いていないとき） ----
     document.addEventListener('keydown', (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (dlg && !dlg.hidden) return;
+      if (e.target.closest && e.target.closest('input, textarea')) return;   // 音量スライダーの操作を優先
       if (e.key === 'ArrowRight') { e.preventDefault(); show.next(-1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); show.prev(1); }
+      else if (e.key === ' ' && !e.target.closest('button, a, [role="button"], input, textarea')) {
+        e.preventDefault(); show.togglePause();
+      }
     });
+
+    // ---- 前へ / 一時停止・再開 / 次へ ボタン ----
+    const btnPrev = $('.player__btn--prev');
+    const btnNext = $('.player__btn--next');
+    const btnPause = $('.player__btn--pause');
+    if (btnPrev) btnPrev.addEventListener('click', () => show.prev(1));
+    if (btnNext) btnNext.addEventListener('click', () => show.next(-1));
+    if (btnPause) {
+      btnPause.addEventListener('click', () => show.togglePause());
+      show.onPauseChange((on) => {
+        btnPause.classList.toggle('is-paused', on);
+        btnPause.setAttribute('aria-pressed', String(on));
+        const label = on ? '自動送りを再開' : '自動送りを一時停止';
+        btnPause.setAttribute('aria-label', label);
+        btnPause.title = label;
+        if (hud) hud.classList.toggle('is-paused', on);
+        const player = btnPause.closest('.player');
+        if (player) player.classList.toggle('is-paused', on);   // 止めている間はボタンを出したまま
+      });
+    }
 
     // ---- HUD：クリックで次のスライドへ ----
     if (hud) {

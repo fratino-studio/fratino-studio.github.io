@@ -29,7 +29,7 @@ const qs = new URLSearchParams(location.search);
 const FIXED_T = qs.has('t') ? parseFloat(qs.get('t')) : null;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---- embed mode: iframe でスライドショーに埋め込まれたとき ----
-// 親から {teaser:'play'} で頭から再生 / {teaser:'pause'} で停止。
+// 親から {teaser:'play'} で頭から再生 / {teaser:'pause'} で停止 / {teaser:'resume'} で止めたところから再開。
 // 準備完了で {teaser:'ready', duration}、最後まで再生したら {teaser:'ended'} を親へ送る。
 // 単体で開いたときは従来どおり 15秒ループ。
 const EMBED = window.parent !== window || qs.has('embed');
@@ -392,6 +392,7 @@ async function main(){
   // ---------- timeline ----------
   const FLASH=8.7;
   let t0Real = performance.now();
+  let pausedAt = 0;
   const up=new THREE.Vector3(0,1,0), look=new THREE.Vector3(0,0,0);
   function frame(now){
     let T = FIXED_T!==null ? FIXED_T : reduced ? 13 : EMBED ? Math.min((now-t0Real)/1000, DURATION) : ((now-t0Real)/1000) % DURATION;
@@ -466,10 +467,16 @@ async function main(){
       const d = e.data;
       if (e.source !== parent || !d || typeof d !== 'object' || !d.teaser) return;
       if (d.teaser === 'play') {
-        t0Real = performance.now();
+        t0Real = performance.now(); pausedAt = 0;
         if (!playing) { playing = true; rafId = requestAnimationFrame(frame); }
       } else if (d.teaser === 'pause') {
+        if (playing) pausedAt = performance.now();
         playing = false; cancelAnimationFrame(rafId);
+      } else if (d.teaser === 'resume') {        // 一時停止したところから続ける
+        if (!playing && pausedAt) {
+          t0Real += performance.now() - pausedAt; pausedAt = 0;
+          playing = true; rafId = requestAnimationFrame(frame);
+        }
       }
     });
     t0Real = performance.now(); frame(t0Real);   // 頭のフレーム（暗転）だけ描いて待機

@@ -123,7 +123,7 @@ const qs = new URLSearchParams(location.search);
 const FIXED_T = qs.has('t') ? parseFloat(qs.get('t')) : null;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMBED = window.parent !== window || qs.has('embed');
-let playing = !EMBED, rafId = 0, t0 = performance.now();
+let playing = !EMBED, rafId = 0, t0 = performance.now(), pausedAt = 0;
 const post = (type, extra) => { try { parent.postMessage(Object.assign({ teaser: type }, extra || {}), '*'); } catch (e) {} };
 
 /* ================= helpers ================= */
@@ -447,10 +447,16 @@ if (EMBED) {
     const d = e.data;
     if (e.source !== parent || !d || typeof d !== 'object' || !d.teaser) return;
     if (d.teaser === 'play') {
-      t0 = performance.now();
+      t0 = performance.now(); pausedAt = 0;
       if (!playing) { playing = true; rafId = requestAnimationFrame(frame); }
     } else if (d.teaser === 'pause') {
+      if (playing) pausedAt = performance.now();
       playing = false; cancelAnimationFrame(rafId);
+    } else if (d.teaser === 'resume') {          // 一時停止したところから続ける
+      if (!playing && pausedAt) {
+        t0 += performance.now() - pausedAt; pausedAt = 0;
+        playing = true; rafId = requestAnimationFrame(frame);
+      }
     }
   });
   t0 = performance.now(); frame(t0);           // 頭のフレーム（暗転）で待機

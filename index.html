@@ -97,11 +97,14 @@
           <li><a href="https://fratinostudio.booth.pm/items/9043278" target="_blank" rel="noopener">BOOTH</a></li>
         </ul>
 
-        <!-- 音ありの動画スライドのときだけ表示 -->
-        <button class="sound" type="button" aria-pressed="false" tabindex="-1">
-          <span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="sound__label">SOUND OFF</span>
-        </button>
+        <!-- 音ありの動画スライドのときだけ表示（音量スライダーは iPhone / iPad では出ません） -->
+        <div class="sound-ctrl">
+          <button class="sound" type="button" aria-pressed="false" tabindex="-1">
+            <span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sound__label">SOUND OFF</span>
+          </button>
+          <input class="volume" type="range" min="0" max="100" step="5" value="80" aria-label="音量" title="音量" tabindex="-1">
+        </div>
 
         <div class="hud" role="button" tabindex="0" aria-label="次のスライドへ" title="次のスライドへ">
           <svg class="hud__circle" viewBox="0 0 60 60" aria-hidden="true">
@@ -109,6 +112,20 @@
           </svg>
           <span class="hud__num hud__num--current">1</span>
           <span class="hud__num hud__num--total">1</span>
+        </div>
+
+        <!-- 前へ / 一時停止・再開 / 次へ：ページ数にカーソルを重ねると出る（スマホは常に表示。スペースキーでも一時停止・再開） -->
+        <div class="player" role="group" aria-label="スライドの操作">
+          <button class="player__btn player__btn--prev" type="button" aria-label="前のスライドへ" title="前のスライドへ">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+          </button>
+          <button class="player__btn player__btn--pause" type="button" aria-pressed="false" aria-label="自動送りを一時停止" title="自動送りを一時停止">
+            <svg class="player__icon player__icon--pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
+            <svg class="player__icon player__icon--play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.8 8z"/></svg>
+          </button>
+          <button class="player__btn player__btn--next" type="button" aria-label="次のスライドへ" title="次のスライドへ">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+          </button>
         </div>
       </div>
 
@@ -230,7 +247,7 @@
         { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション', title: 'Fratino Official Page', kind: 'HOME' },
 
         // 2. メンバー紹介（12秒。中身は上の <template id="tpl-members"> で編集）
-        { template: '#tpl-members', duration: 12000, alt: 'メンバー紹介', title: 'Members', kind: 'TEAM' },
+        { template: '#tpl-members', duration: 15000, alt: 'メンバー紹介', title: 'Members', kind: 'TEAM' },
 
         // 3. 春が手を振る キービジュアル
         { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%', title: '春が手を振る', kind: 'KEY VISUAL',

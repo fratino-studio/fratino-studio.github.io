@@ -1,14 +1,15 @@
 # Fratino ティーザーページ
 
 左に縦書きの文字が流れ、右のスライドショーが赤と黒の板で切り替わるティーザーページです（lam-illust.com の動きを再実装）。
-スライドは次の6つです。
+スライドは次の7つです。
 
-1. **Fratino ロゴモーション**（`slides/fratino-hero.html`、15秒。表示されるたびに頭から再生）
-2. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒）
-3. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる）
-4. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
-5. **DRUM SUPPS 紹介映像ハイライト**（`movies/drum-supps-highlight.mp4`、10秒・音なし。「開発ディレクション / 開発」のクレジットとサービスサイトへのリンク付き）
-6. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
+1. **Fratino Official Page**（ロゴモーション `slides/fratino-hero.html`、15秒。表示されるたびに頭から再生）
+2. **Members**（メンバー紹介、12秒。Rin / LiCu / Tateshi Starwalker）
+3. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒。メロンブックスへのリンク付き）
+4. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる。メロンブックスと BOOTH へのリンク付き）
+5. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
+6. **DRUM SUPPS 紹介映像ハイライト**（`movies/drum-supps-highlight.mp4`、10秒・音なし。「開発ディレクション / 開発」のクレジットとサービスサイトへのリンク付き）
+7. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
 
 ## ファイル構成
 
@@ -19,6 +20,7 @@ js/main.js                    … 動き（文字スクロール／スライド�
 slides/fratino-hero.html      … ロゴモーション（three.js）。単体で開けば従来どおり15秒ループ
 slides/pixel-game.html        … ドット絵スライド。単体で開けば14秒ループ
 images/fratino-wordmark.png   … 左上のロゴ（白抜き。背景に合わせて反転する）
+images/members/               … メンバーの顔写真（rin.jpg / licu.jpg / tateshi.jpg、3:4）
 images/haru-ga-te-wo-furu.jpg … キービジュアル
 images/haru-ga-te-wo-furu-mv-poster.jpg … MV の poster
 images/hajimari-no-yokan-poster.jpg … レコーディング映像の poster
@@ -39,6 +41,11 @@ movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイ�
 | 左カラム上部の **≡ INDEX** / 文字の部分をクリック | 作品一覧（INDEX）が開く。作品名をクリックするとワイプでそのスライドへ。Esc か × で閉じる |
 | 左カラム上部の **‹**（スマホは下の帯の **∨**） | 左カラムを閉じてスライドを全面に。画面の端の **FRATINO** タブで開き直す。閉じた状態はブラウザが覚える |
 | 右下の円 | 次のスライドへ |
+| スワイプ（スマホ） | 左へ＝次、右へ＝前（赤黒の板も指の向きに合わせて流れる） |
+| キーボードの → / ← | 次 / 前のスライドへ |
+
+スマホでは INDEX が下から出るシートになり、下の帯の ≡ / ∨ で操作します。横向きのスマホでは左カラムが細くなり、ドット絵スライドは「左にステージ・右に文字」の配置になります。
+iPhone のホームバーやノッチに帯やタブが隠れないよう、安全領域（safe-area）に合わせて余白を取っています。
 
 INDEX に出る名前と種類は、各スライドの `title` と `kind` です。
 
@@ -54,9 +61,21 @@ INDEX に出る名前と種類は、各スライドの `title` と `kind` です
 | `cleanOverlay: true` | 素材にロゴやテロップが焼き込まれている場合、そのスライドの間だけサイト側のロゴ・リンクを隠す |
 | `fit` | 収め方。`'auto'`（既定）は、画面と縦横比が大きく違うとき（切り取りが20%超）だけ全体を収め、余白に素材の色をぼかして敷く。`'cover'` で常に全面、`'contain'` で常に全体 |
 | `position` | 全面表示（cover）のときのトリミング位置（CSS の `object-position`） |
-| `credit` | 右上に出す担当クレジット。`{ label, title, role, note, url, linkText }`。`url` を入れるとリンクが付く（表示中だけ押せる） |
+| `credit` | 右上に出すカード。`{ label, title, role, note, url, linkText }`。`url` でリンクが1つ、`links: [{ url, text }, …]` で複数並ぶ（表示中だけ押せる） |
 | `title` / `kind` | INDEX に出す名前と種類（例：`'DRUM SUPPS'` / `'APP DEVELOPMENT'`） |
 | `alt` | 読み上げ用の説明 |
+
+## メンバー紹介スライド
+
+`index.html` の `<template id="tpl-members">` に書いてあります。名前・役割・紹介文・リンク・写真はそこを直接書き換えてください。
+メンバーを増やすときは `<li class="member">` を1つコピーし、`style="--i:3"` のように番号を1つ増やします（写真が出る順番の時間差になります）。
+
+- 1人分は「役割・名前（写真の上に重ねて表示）」「英語のキャッチ（`member__catch`）」「日本語の紹介文（`member__bio`）」「タグ（`member__tags`。`is-award` は赤いバッジ、`is-label` は WORKS などの見出し）」「リンク」でできています
+- スマホ縦では日本語の紹介文を省き、画面の小さい機種ではキャッチも省いて3人が一画面に収まるようにしています
+- 写真は `images/members/` にある縦長（3:4）の顔写真です。新しい写真も 3:4 で切り出して同じ名前で置き換えれば反映されます
+- PC は3人を横に並べ、スマホ縦は「写真＋文字」を3段、スマホ横は写真と名前だけのコンパクト表示になります
+- 表示されるたびに、赤い板が写真の上を走って写真が現れ、名前と紹介文が浮かびます
+- スライドの種類は `template: '#tpl-members'`（パネル型）。ページ内の HTML をそのまま表示するので、リンクも押せます
 
 ## ドット絵スライド（slides/pixel-game.html）
 

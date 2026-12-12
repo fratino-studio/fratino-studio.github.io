@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fratino Entertainment — Turn Fantasy into the Real.</title>
   <meta name="description" content="Fratino Entertainment 公式サイト。音楽IP・作曲プロダクション・アニメ／ゲーム・MV制作。">
 
@@ -111,7 +111,7 @@
         <span class="credit__title"></span>
         <span class="credit__role"></span>
         <span class="credit__note"></span>
-        <a class="credit__link" href="#" target="_blank" rel="noopener"></a>
+        <div class="credit__links"></div>
       </div>
     </div>
 
@@ -133,32 +133,103 @@
     </div>
   </main>
 
+  <!-- メンバー紹介（slides の template: '#tpl-members' で使う。文章やリンクはここで編集） -->
+  <template id="tpl-members">
+    <div class="members">
+      <header class="members__head">
+        <p class="members__eyebrow">FRATINO CREATIVE TEAM</p>
+        <h2 class="members__title">MEMBERS</h2>
+      </header>
+      <ul class="members__list">
+        <li class="member" style="--i:0">
+          <div class="member__photo"><img src="images/members/rin.jpg" alt="Rin" width="900" height="1200" decoding="async"></div>
+          <div class="member__head">
+            <p class="member__role">ENGINEER / MUSIC DIRECTOR / GAME CREATOR / NOVELIST</p>
+            <h3 class="member__name">Rin</h3>
+          </div>
+          <div class="member__body">
+            <p class="member__lead">Turning fantasy into the real — through music, code, and games.</p>
+            <p class="member__bio">アプリ開発、インディーゲーム開発から音楽ディレクション、音楽ツール開発まで多岐に活躍。</p>
+            <ul class="member__tags">
+              <li class="is-award">3× Microsoft Top Engineer</li>
+              <li class="is-label">WORKS</li><li>DRUM SUPPS</li><li>DYSCHRONIA</li><li>相坂優歌「ウィステリア」</li>
+            </ul>
+            <a class="member__link" href="https://nakahodo.com/" target="_blank" rel="noopener">nakahodo.com</a>
+          </div>
+        </li>
+        <li class="member" style="--i:1">
+          <div class="member__photo"><img src="images/members/licu.jpg" alt="LiCu" width="540" height="720" decoding="async"></div>
+          <div class="member__head">
+            <p class="member__role">LYRICIST / COMPOSER / ARRANGER / VIOLINIST</p>
+            <h3 class="member__name">LiCu</h3>
+          </div>
+          <div class="member__body">
+            <p class="member__catch">作詞・作曲・編曲家／<wbr>ヴァイオリニスト。</p>
+            <p class="member__bio">アニメ・ゲーム・アーティストへの楽曲提供を中心に、幅広いジャンルの音楽制作を手がける。作品の世界観に寄り添った音楽表現を追求。</p>
+            <ul class="member__tags">
+              <li class="is-label">WORKS</li><li>アサルトリリィ</li><li>Extreme Hearts</li><li>ラブライブ！蓮ノ空</li><li>ワールドダイスター</li><li>相坂優歌</li>
+            </ul>
+            <a class="member__link" href="https://licu-music.com/" target="_blank" rel="noopener">licu-music.com</a>
+          </div>
+        </li>
+        <li class="member" style="--i:2">
+          <div class="member__photo"><img src="images/members/tateshi.jpg" alt="Tateshi Starwalker" width="825" height="1100" decoding="async"></div>
+          <div class="member__head">
+            <p class="member__role">BEATMAKER</p>
+            <h3 class="member__name">Tateshi Starwalker</h3>
+          </div>
+          <div class="member__body">
+            <p class="member__catch">Beatmaker for vivid film scoring.</p>
+            <p class="member__bio">色鮮やかな劇伴を生み出すビートメイカー。</p>
+            <ul class="member__tags">
+              <li class="is-label">STYLE</li><li>Film Scoring</li><li>Orchestra</li><li>Beats</li>
+            </ul>
+            <a class="member__link" href="https://www.tateshi-starwalker.com/" target="_blank" rel="noopener">tateshi-starwalker.com</a>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </template>
+
   <!--
     スライドの指定はここで（main.js を触らなくてOK）。
       画像  : .jpg / .png / .webp など
       動画  : .mp4 / .webm / .mov（自動で動画扱い）
       HTML  : .html（iframe で表示。ロゴモーションやドット絵のようなアニメーション）
+      パネル: template: '#id'（ページ内の <template> をそのまま表示。メンバー紹介など）
   -->
   <script>
     window.TEASER_CONFIG = {
       slides: [
         // 1. Fratino ロゴモーション（15秒。表示されるたびに頭から再生）
-        { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション', title: 'Fratino Logo Motion', kind: 'MOTION GRAPHICS' },
+        { src: 'slides/fratino-hero.html', alt: 'Fratino ロゴモーション', title: 'Fratino Official Page', kind: 'HOME' },
 
-        // 2. 春が手を振る キービジュアル
-        { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%', title: '春が手を振る', kind: 'KEY VISUAL' },
+        // 2. メンバー紹介（12秒。中身は上の <template id="tpl-members"> で編集）
+        { template: '#tpl-members', duration: 12000, alt: 'メンバー紹介', title: 'Members', kind: 'TEAM' },
 
-        // 3. 春が手を振る MV ハイライト（28秒 / SOUND ボタンで音を出せる）
+        // 3. 春が手を振る キービジュアル
+        { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%', title: '春が手を振る', kind: 'KEY VISUAL',
+          credit: { label: 'FRATINO WORKS / MUSIC', title: '春が手を振る', url: 'https://www.melonbooks.co.jp/detail/detail.php?product_id=3935501', linkText: 'メロンブックスで見る' } },
+
+        // 4. 春が手を振る MV ハイライト（28秒 / SOUND ボタンで音を出せる）
         {
           src: 'movies/haru-ga-te-wo-furu-mv-highlight.mp4',
           poster: 'images/haru-ga-te-wo-furu-mv-poster.jpg',
           alt: '春が手を振る MV ハイライト',
           title: '春が手を振る', kind: 'MUSIC VIDEO',
+          credit: {
+            label: 'FRATINO WORKS / MUSIC VIDEO',
+            title: '春が手を振る',
+            links: [
+              { url: 'https://www.melonbooks.co.jp/detail/detail.php?product_id=3935501', text: 'メロンブックスで見る' },
+              { url: 'https://fratinostudio.booth.pm/items/9043278', text: 'BOOTHで見る' },
+            ],
+          },
           sound: true,
           cleanOverlay: true,   // 左下の歌詞テロップとリンクが重なるので隠す
         },
 
-        // 4. はじまりの予感 レコーディング映像ハイライト（27秒 / SOUND ボタンで音を出せる）
+        // 5. はじまりの予感 レコーディング映像ハイライト（27秒 / SOUND ボタンで音を出せる）
         {
           src: 'movies/hajimari-no-yokan-highlight.mp4',
           poster: 'images/hajimari-no-yokan-poster.jpg',
@@ -168,7 +239,7 @@
           cleanOverlay: true,   // 映像内に Fratino ロゴとテロップがあるので、サイト側のロゴ・リンクを隠す
         },
 
-        // 5. DRUM SUPPS 紹介映像ハイライト（10秒・音なし）＋ 担当クレジット
+        // 6. DRUM SUPPS 紹介映像ハイライト（10秒・音なし）＋ 担当クレジット
         {
           src: 'movies/drum-supps-highlight.mp4',
           poster: 'images/drum-supps-poster.jpg',
@@ -185,7 +256,7 @@
           },
         },
 
-        // 6. ドット絵「WE'RE MAKING A GAME.」（14秒。文言は slides/pixel-game.html の TEXT で変更）
+        // 7. ドット絵「WE'RE MAKING A GAME.」（14秒。文言は slides/pixel-game.html の TEXT で変更）
         { src: 'slides/pixel-game.html', alt: "We're making a game — Fratino", title: "We're Making a Game", kind: 'GAME — IN DEVELOPMENT' },
       ],
       // duration: 5000,       // 画像1枚の表示時間(ms)

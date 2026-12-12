@@ -91,7 +91,8 @@
   function normalizeSlide(s) {
     const o = typeof s === 'string' ? { src: s } : { ...s };
     o.type = o.type
-      || (VIDEO_RE.test(o.src) || /^data:video\//.test(o.src) ? 'video'
+      || (o.template ? 'panel'
+        : VIDEO_RE.test(o.src) || /^data:video\//.test(o.src) ? 'video'
         : EMBED_RE.test(o.src) ? 'embed' : 'image');
     return o;
   }
@@ -112,6 +113,13 @@
       if (slide.poster) el.poster = slide.poster;
       if (slide.alt) el.setAttribute('aria-label', slide.alt);
       el.src = slide.src;
+    } else if (slide.type === 'panel') {
+      // ページ内の <template> を複製して表示（文章・リンク・写真を HTML で書ける）
+      el = document.createElement('div');
+      const tpl = document.querySelector(slide.template);
+      if (tpl && tpl.content) el.appendChild(tpl.content.cloneNode(true));
+      el.setAttribute('role', 'group');
+      if (slide.alt) el.setAttribute('aria-label', slide.alt);
     } else if (slide.type === 'embed') {
       // HTML（WebGL モーション等）を iframe で表示。src は prepare() で入れる
       el = document.createElement('iframe');
@@ -125,7 +133,7 @@
       el.alt = slide.alt || '';
     }
     if (slide.position) el.style.objectPosition = slide.position; // トリミング位置（例: '60% 50%'）
-    el.className = 'slideshow__item';
+    el.className = 'slideshow__item' + (slide.type === 'panel' ? ' slideshow__panel' : '');
     return el;
   }
 
@@ -187,11 +195,20 @@
     });
   }
 
+  // パネル：中の画像が読み込まれるまで待つ（最大4秒）
+  function preparePanel(item) {
+    const imgs = $$('img', item.el);
+    const loads = imgs.map((img) => (img.complete ? Promise.resolve()
+      : new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); })));
+    return Promise.race([Promise.all(loads), wait(4000)]).then(() => true);
+  }
+
   // 同じスライドを二重に読み込まないよう Promise を使い回す
   function prepare(item) {
     if (!item.ready) {
       item.ready = item.type === 'video' ? prepareVideo(item)
         : item.type === 'embed' ? prepareEmbed(item)
+        : item.type === 'panel' ? preparePanel(item)
         : prepareImage(item);
     }
     return item.ready;
@@ -231,6 +248,7 @@
     let circleAnim = null;
     let progressToken = 0;
     let pending = null;         // INDEX や HUD から指定された移動先
+    let pendingDir = 1;         // そのときのワイプの向き
     let wake = null;            // 表示中の待ちを打ち切る関数
     const listeners = [];       // スライドが切り替わったときの通知先
 
@@ -423,8 +441,7 @@
     const hideCredit = () => {
       if (!creditEl) return;
       creditEl.classList.remove('is-visible');
-      const link = $('.credit__link', creditEl);
-      if (link) link.tabIndex = -1;
+      $$('.credit__link', creditEl).forEach((a) => { a.tabIndex = -1; });
     };
     const showCredit = (item) => {
       const c = item && item.credit;
@@ -433,24 +450,35 @@
         const el = $(`.credit__${k}`, creditEl);
         if (el) el.textContent = c[k] || '';
       });
-      const link = $('.credit__link', creditEl);
-      if (link) {
-        link.textContent = c.url ? (c.linkText || 'View site') : '';
-        if (c.url) link.href = c.url; else link.removeAttribute('href');
+      // リンク：links: [{ url, text }] で複数、url / linkText で1つ
+      const box = $('.credit__links', creditEl);
+      if (box) {
+        const links = c.links || (c.url ? [{ url: c.url, text: c.linkText }] : []);
+        box.replaceChildren(...links.map((l) => {
+          const a = document.createElement('a');
+          a.className = 'credit__link';
+          a.href = l.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = l.text || 'View site';
+          return a;
+        }));
       }
-      if (link) link.tabIndex = c.url ? 0 : -1;
       creditEl.classList.add('is-visible');
     };
 
     // 赤→黒の板が左から覆い、スライドを差し替え、右へ抜ける
-    const wipeTo = async (next) => {
+    // dir:  1 = 左から右へ（通常） / -1 = 右から左へ（左スワイプ・→キーのとき）
+    const wipeTo = async (next, dir = 1) => {
       hideCredit();
       if (reduceMotion.matches) { show(next); showCredit(items[next]); return; }
 
       const w = CONFIG.wipe;
       if (active && active.type === 'video') fadeOutAudio(active.el, w.inDuration + w.stagger);
-      const IN = [{ transform: 'translate3d(-100%,0,0)' }, { transform: 'translate3d(0,0,0)' }];
-      const OUT = [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(100%,0,0)' }];
+      const from = dir === -1 ? '100%' : '-100%';
+      const to = dir === -1 ? '-100%' : '100%';
+      const IN = [{ transform: `translate3d(${from},0,0)` }, { transform: 'translate3d(0,0,0)' }];
+      const OUT = [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${to},0,0)` }];
       const outStart = w.inDuration + w.stagger + w.hold;
       const opt = (duration, delay, easing) => ({ duration, delay, easing, fill: 'forwards' });
 
@@ -505,30 +533,34 @@
         await Promise.race([progress(items[index]).catch(() => {}), skipped]);
         wake = null;
         let next;
+        let dir = 1;
         if (pending !== null) {
           const want = pending;
+          dir = pendingDir;
           pending = null;
           resetCircle();
           next = (await prepare(items[want])) ? want : await nextReady(want);
         } else {
           next = await upcoming;
         }
-        if (next >= 0 && next !== index) await wipeTo(next);
+        if (next >= 0 && next !== index) await wipeTo(next, dir);
         if (next >= 0) index = next;
       }
     };
 
     // 指定したスライドへ（INDEX・HUD から）
-    const goTo = (i) => {
+    const goTo = (i, dir = 1) => {
       if (i < 0 || i >= items.length) return;
       if (i === index && pending === null) return;
       pending = i;
+      pendingDir = dir;
       if (wake) wake();
     };
-    const next = () => goTo(((pending ?? index) + 1) % items.length);
+    const next = (dir = 1) => goTo(((pending ?? index) + 1) % items.length, dir);
+    const prev = (dir = 1) => goTo(((pending ?? index) - 1 + items.length) % items.length, dir);
     const onChange = (fn) => { listeners.push(fn); if (active) fn(index); };
 
-    return { run, goTo, next, onChange, items, get index() { return index; } };
+    return { run, goTo, next, prev, onChange, items, get index() { return index; } };
   }
 
   /* =======================================================
@@ -714,13 +746,16 @@
         if (dlg.hidden) return;
         dlg.classList.remove('is-open');
         if (btnIndex) btnIndex.setAttribute('aria-expanded', 'false');
-        closeTimer = setTimeout(() => { dlg.hidden = true; }, reduceMotion.matches ? 0 : 560);
+        closeTimer = setTimeout(() => { dlg.hidden = true; }, reduceMotion.matches ? 0 : 540);
         if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
       }
 
       if (btnIndex) btnIndex.addEventListener('click', open);
       if (marquees) marquees.addEventListener('click', open);
       $$('[data-close]', dlg).forEach((el) => el.addEventListener('click', close));
+      // 項目やリンク以外（すりガラスの余白）をクリックしても閉じる
+      const panel = $('.index__panel', dlg);
+      if (panel) panel.addEventListener('click', (e) => { if (!e.target.closest('button, a')) close(); });
       document.addEventListener('keydown', (e) => {
         if (dlg.hidden) return;
         if (e.key === 'Escape') { e.preventDefault(); close(); return; }
@@ -733,6 +768,33 @@
         }
       });
     }
+
+    // ---- スワイプ（スマホ）：左へ＝次（板も右から左へ）、右へ＝前 ----
+    const visual = $('.teaser__visual');
+    if (visual) {
+      let sx = 0, sy = 0, st = 0, tracking = false;
+      visual.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { tracking = false; return; }
+        tracking = true;
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+      }, { passive: true });
+      visual.addEventListener('touchend', (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Date.now() - st > 800 || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (dx < 0) show.next(-1); else show.prev(1);
+      }, { passive: true });
+    }
+
+    // ---- キーボード：→ 次 / ← 前（INDEX が開いていないとき） ----
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (dlg && !dlg.hidden) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); show.next(-1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); show.prev(1); }
+    });
 
     // ---- HUD：クリックで次のスライドへ ----
     if (hud) {

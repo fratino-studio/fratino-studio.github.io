@@ -52,6 +52,18 @@
       4px calc(100% - 4px), 0 calc(100% - 4px));
   }
   .wide .box { font-size: clamp(9px, 0.95vw, 13px); }   /* 横長：地面の上にウィンドウ */
+  /* 横向きスマホ（低い横長）：左にステージ、右に文字 */
+  .split .title {
+    left: 57%; right: 3%; top: 9%;
+    text-align: left; white-space: normal;
+    font-size: clamp(12px, 2.3vw, 22px);
+  }
+  .split .box {
+    left: 57%; right: 3%; width: auto;
+    top: calc(9% + clamp(12px, 2.3vw, 22px) * 2.9 + 3vh);
+    font-size: clamp(8px, 1.25vw, 11px);
+    transform-origin: 50% 0;
+  }
   .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4em; }
   .who { color: #ffd23f; }
   .msg { margin: 0; min-height: 4.2em; }
@@ -230,7 +242,7 @@ const els = { title: $('title'), cur: $('cur'), box: $('box'), who: $('who'), ms
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-let P, GW, GH, groundTop, cols, sky, L;
+let P, GW, GH, groundTop, cols, sky, L, SPLIT = false;
 
 function layout() {
   const W = innerWidth, H = innerHeight;
@@ -238,9 +250,11 @@ function layout() {
   GW = Math.ceil(W / P); GH = Math.ceil(H / P);
   canvas.width = GW; canvas.height = GH;
   canvas.style.width = GW * P + 'px'; canvas.style.height = GH * P + 'px';
-  const wide = W / H > 1.15;
+  SPLIT = W > H && H < 520;                 // 横向きスマホ
+  const wide = !SPLIT && W / H > 1.15;
   document.body.classList.toggle('wide', wide);
-  groundTop = Math.floor((GH * (wide ? 0.72 : 0.78)) / 8) * 8;
+  document.body.classList.toggle('split', SPLIT);
+  groundTop = Math.floor((GH * (wide ? 0.72 : SPLIT ? 0.8 : 0.78)) / 8) * 8;
   // 横長はウィンドウを地面（土）の上に、縦長はタイトルの下に
   els.box.style.top = wide ? `${groundTop * P + Math.round(H * 0.025)}px` : '';
   cols = Math.ceil(GW / 8);
@@ -260,14 +274,15 @@ function layout() {
     }
   }
 
-  // ステージの配置（画面幅に合わせて）
-  const narrow = GW < 140;
+  // ステージの配置（画面幅に合わせて。横向きスマホは左 56% だけ使う）
+  const sw = SPLIT ? 0.56 : 1;
+  const narrow = GW * sw < 140;
   const platLen = narrow ? 3 : 4;
   const r = rng(7);
   L = {
-    platA: { x: Math.round(GW * 0.16 / 8) * 8, y: groundTop - 32, n: narrow ? 2 : 3 },
-    platB: { x: Math.round(GW * 0.58 / 8) * 8, y: groundTop - 40, n: platLen },
-    treeX: Math.min(GW - 18, Math.round(GW * 0.84)),
+    platA: { x: Math.round(GW * sw * 0.16 / 8) * 8, y: groundTop - 32, n: narrow ? 2 : 3 },
+    platB: { x: Math.round(GW * sw * 0.58 / 8) * 8, y: groundTop - 40, n: platLen },
+    treeX: Math.min(GW - 18, Math.round(GW * sw * 0.84)),
     stars: Array.from({ length: Math.round(GW * groundTop / 260) }, () => ({ x: (r() * GW) | 0, y: (r() * (groundTop - 30)) | 0, ph: r() * 6, sp: 1 + r() * 2 })),
   };
 
@@ -293,7 +308,7 @@ function layout() {
 /* ================= キャラの動き ================= */
 function heroState(T) {
   const stand = groundTop - 16;
-  const x0 = Math.max(4, Math.round(GW * 0.07));
+  const x0 = Math.max(4, Math.round(GW * (SPLIT ? 0.56 : 1) * 0.07));
   const xJ = Math.max(x0 + 8, L.platB.x - 14);
   const onPlat = L.platB.y - 16;
   const xGrab = L.starB.x - 3;
@@ -397,7 +412,7 @@ function draw(T) {
 
   const pop = prog(T, 2.6, 2.85);
   els.box.style.visibility = pop > 0 ? 'visible' : 'hidden';
-  els.box.style.transform = `translateX(-50%) scaleY(${(Math.ceil(pop * 4) / 4) || 0.01})`;
+  els.box.style.transform = `${SPLIT ? '' : 'translateX(-50%) '}scaleY(${(Math.ceil(pop * 4) / 4) || 0.01})`;
   els.msg.textContent = type(TEXT.message, T, 3.0, 6.6);
 
   const pv = prog(T, 7.0, 9.8);

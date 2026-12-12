@@ -5,9 +5,9 @@
 
 1. **Fratino Official Page**（ロゴモーション `slides/fratino-hero.html`、15秒。表示されるたびに頭から再生）
 2. **Members**（メンバー紹介、12秒。Rin / LiCu / Tateshi Starwalker）
-3. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒。メロンブックスへのリンク付き）
-4. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる。メロンブックスと BOOTH へのリンク付き）
-5. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる）
+3. **春が手を振る キービジュアル**（`images/haru-ga-te-wo-furu.jpg`、5秒。メロンブックスと BOOTH へのリンク付き）
+4. **春が手を振る MV ハイライト**（`movies/haru-ga-te-wo-furu-mv-highlight.mp4`、28秒。SOUND ボタンで音を出せる。YouTube のフル MV へのリンク付き）
+5. **はじまりの予感 Studio Recording ハイライト**（`movies/hajimari-no-yokan-highlight.mp4`、27秒。SOUND ボタンで音を出せる。YouTube の劇伴 PV へのリンク付き）
 6. **DRUM SUPPS 紹介映像ハイライト**（`movies/drum-supps-highlight.mp4`、10秒・音なし。「開発ディレクション / 開発」のクレジットとサービスサイトへのリンク付き）
 7. **WE'RE MAKING A GAME.**（`slides/pixel-game.html`、14秒。ドット絵でゲーム制作中を伝えるスライド）
 
@@ -62,7 +62,7 @@ INDEX に出る名前と種類は、各スライドの `title` と `kind` です
 | `cleanOverlay: true` | 素材にロゴやテロップが焼き込まれている場合、そのスライドの間だけサイト側のロゴ・リンクを隠す |
 | `fit` | 収め方。`'auto'`（既定）は、画面と縦横比が大きく違うとき（切り取りが20%超）だけ全体を収め、余白に素材の色をぼかして敷く。`'cover'` で常に全面、`'contain'` で常に全体 |
 | `position` | 全面表示（cover）のときのトリミング位置（CSS の `object-position`） |
-| `credit` | 右上に出すカード。`{ label, title, role, note, url, linkText }`。`url` でリンクが1つ、`links: [{ url, text }, …]` で複数並ぶ（表示中だけ押せる） |
+| `credit` | 右上に出すカード。`{ label, title, role, note, url, linkText }`。`url` でリンクが1つ、`links: [{ url, text }, …]` で複数並ぶ（表示中だけ押せる）。`low: true` で、映像が全面表示のときだけカードを少し下げる（映像の右上にロゴがあるとき用） |
 | `title` / `kind` | INDEX に出す名前と種類（例：`'DRUM SUPPS'` / `'APP DEVELOPMENT'`） |
 | `alt` | 読み上げ用の説明 |
 

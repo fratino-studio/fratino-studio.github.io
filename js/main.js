@@ -207,6 +207,7 @@
     const numCurrent = $('.hud__num--current');
     const numTotal = $('.hud__num--total');
     const overlay = $('.overlay');
+    const creditEl = $('.credit');
     const soundBtn = $('.sound');
     const soundLabel = soundBtn && $('.sound__label', soundBtn);
 
@@ -360,9 +361,33 @@
       return progressByTime(from, to, item.duration || CONFIG.duration);
     };
 
+    // 担当クレジット（credit を指定したスライドだけ）
+    const hideCredit = () => {
+      if (!creditEl) return;
+      creditEl.classList.remove('is-visible');
+      const link = $('.credit__link', creditEl);
+      if (link) link.tabIndex = -1;
+    };
+    const showCredit = (item) => {
+      const c = item && item.credit;
+      if (!creditEl || !c) return;
+      ['label', 'title', 'role', 'note'].forEach((k) => {
+        const el = $(`.credit__${k}`, creditEl);
+        if (el) el.textContent = c[k] || '';
+      });
+      const link = $('.credit__link', creditEl);
+      if (link) {
+        link.textContent = c.url ? (c.linkText || 'View site') : '';
+        if (c.url) link.href = c.url; else link.removeAttribute('href');
+      }
+      if (link) link.tabIndex = c.url ? 0 : -1;
+      creditEl.classList.add('is-visible');
+    };
+
     // 赤→黒の板が左から覆い、スライドを差し替え、右へ抜ける
     const wipeTo = async (next) => {
-      if (reduceMotion.matches) { show(next); return; }
+      hideCredit();
+      if (reduceMotion.matches) { show(next); showCredit(items[next]); return; }
 
       const w = CONFIG.wipe;
       if (active && active.type === 'video') fadeOutAudio(active.el, w.inDuration + w.stagger);
@@ -382,6 +407,7 @@
       show(next);                // 動画はここで再生開始（板の裏で動き出す）
       await anims[3].finished;   // 抜け切った
       anims.forEach((a) => a.cancel()); // CSS の初期位置（左外）に戻す
+      showCredit(items[next]);
     };
 
     // 読み込みに失敗したスライドは飛ばす
@@ -404,6 +430,7 @@
       if (!(await prepare(items[index]))) index = await nextReady(index);
       if (index < 0) return console.warn('[teaser] スライドを1つも読み込めませんでした');
       show(index);
+      showCredit(items[index]);
       if (items.length < 2) return progress(items[index]);
       for (;;) {
         const upcoming = nextReady(index);   // 表示中に次を読み込んでおく

@@ -150,10 +150,15 @@
           <div class="member__body">
             <p class="member__catch">Turning fantasy into the real — through music, code, and games.</p>
             <p class="member__bio">アプリ開発、インディーゲーム開発から音楽ディレクション、音楽ツール開発まで多岐に活躍。</p>
-            <ul class="member__tags">
-              <li class="is-award">3× Microsoft Top Engineer</li>
-              <li class="is-label">WORKS</li><li>DRUM SUPPS</li><li>DYSCHRONIA</li><li>相坂優歌「ウィステリア」</li>
-            </ul>
+            <div class="member__works">
+              <p class="member__works-label">WORKS</p>
+              <ul>
+                <li>DRUM SUPPS</li>
+                <li>DYSCHRONIA</li>
+                <li>相坂優歌「ウィステリア」</li>
+              </ul>
+              <p class="member__award"><i class="star"></i>Microsoft Top Engineer <b>×3</b></p>
+            </div>
             <a class="member__link" href="https://nakahodo.com/" target="_blank" rel="noopener">nakahodo.com</a>
           </div>
         </li>
@@ -166,9 +171,16 @@
           <div class="member__body">
             <p class="member__catch">Melody, strings, and words — all from one hand.</p>
             <p class="member__bio">アニメ・ゲーム・アーティストへの楽曲提供を中心に、幅広いジャンルの音楽制作を手がける。作品の世界観に寄り添った音楽表現を追求。</p>
-            <ul class="member__tags">
-              <li class="is-label">WORKS</li><li>アサルトリリィ</li><li>Extreme Hearts</li><li>ラブライブ！蓮ノ空</li><li>ワールドダイスター</li><li>相坂優歌</li>
-            </ul>
+            <div class="member__works">
+              <p class="member__works-label">WORKS</p>
+              <ul>
+                <li>アサルトリリィ</li>
+                <li>Extreme Hearts</li>
+                <li>ラブライブ！蓮ノ空</li>
+                <li>ワールドダイスター</li>
+                <li>相坂優歌</li>
+              </ul>
+            </div>
             <a class="member__link" href="https://licu-music.com/" target="_blank" rel="noopener">licu-music.com</a>
           </div>
         </li>
@@ -181,9 +193,15 @@
           <div class="member__body">
             <p class="member__catch">Beatmaker for vivid film scoring.</p>
             <p class="member__bio">色鮮やかな劇伴を生み出すビートメイカー。</p>
-            <ul class="member__tags">
-              <li class="is-label">STYLE</li><li>Film Scoring</li><li>Orchestra</li><li>Beats</li>
-            </ul>
+            <div class="member__works">
+              <p class="member__works-label">WORKS</p>
+              <ul>
+                <li>メダリスト</li>
+                <li>My Hero Academia: All's Justice<span>Composer / Arrangement</span></li>
+                <li>My Hero Academia: Vigilantes<span>Additional Music / Arrangement</span></li>
+                <li>My Hero Academia (S7+)<span>Arrangement / Vocal</span></li>
+              </ul>
+            </div>
             <a class="member__link" href="https://www.tateshi-starwalker.com/" target="_blank" rel="noopener">tateshi-starwalker.com</a>
           </div>
         </li>
@@ -209,7 +227,14 @@
 
         // 3. 春が手を振る キービジュアル
         { src: 'images/haru-ga-te-wo-furu.jpg', alt: '春が手を振る キービジュアル', position: '62% 50%', title: '春が手を振る', kind: 'KEY VISUAL',
-          credit: { label: 'FRATINO WORKS / MUSIC', title: '春が手を振る', url: 'https://www.melonbooks.co.jp/detail/detail.php?product_id=3935501', linkText: 'メロンブックスで見る' } },
+          credit: {
+            label: 'FRATINO WORKS / MUSIC',
+            title: '春が手を振る',
+            links: [
+              { url: 'https://www.melonbooks.co.jp/detail/detail.php?product_id=3935501', text: 'メロンブックスで見る' },
+              { url: 'https://fratinostudio.booth.pm/items/9043278', text: 'BOOTHで見る' },
+            ],
+          } },
 
         // 4. 春が手を振る MV ハイライト（28秒 / SOUND ボタンで音を出せる）
         {

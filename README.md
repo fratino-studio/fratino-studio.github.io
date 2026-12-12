@@ -25,7 +25,8 @@ images/haru-ga-te-wo-furu.jpg … キービジュアル
 images/haru-ga-te-wo-furu-mv-poster.jpg … MV の poster
 images/hajimari-no-yokan-poster.jpg … レコーディング映像の poster
 images/drum-supps-poster.jpg … DRUM SUPPS の poster
-images/og.jpg / favicon.png / apple-touch-icon.png … SNS シェア画像・アイコン
+favicon.ico / images/icon-192.png / images/apple-touch-icon.png … ブラウザのタブやリンクプレビューに出るアイコン
+images/og.jpg                 … リンクを貼ったときの画像（1200×630。トップのロゴ画面に「FRATINO OFFICIAL SITE」の小さな見出し）
 movies/haru-ga-te-wo-furu-mv-highlight.mp4 … MV のハイライト（約8MB）
 movies/drum-supps-highlight.mp4 … DRUM SUPPS のハイライト（約1.6MB）
 movies/hajimari-no-yokan-highlight.mp4 … レコーディング映像のハイライト（約14MB）
@@ -109,6 +110,10 @@ INDEX に出る名前と種類は、各スライドの `title` と `kind` です
 
 `fratino-studio/fratino-studio.github.io` の main ブランチにこのフォルダの中身を置くと、`https://fratino-studio.github.io/` で公開されます。
 SNS シェア用のタグ（og:image など）はこの URL 前提で入れています。
+
+リンクを貼ったときの説明文は「音楽IP・作曲プロダクション・アニメ／ゲーム・MV制作等を手掛けるクリエイティブチーム。」です（`og:description`）。LINE・Slack・Facebook などでは画像の下に出ますが、X のリンクカードは画像とドメインだけで説明文は出ません。
+画像を差し替えたときは、`index.html` の `og.jpg?v=4` の数字を1つ上げると、SNS 側が新しい画像を取りに行きやすくなります。
+SNS やチャットアプリはリンクの情報をしばらく保存するので、反映まで時間がかかることがあります（X はおおむね1週間。LINE は https://poker.line.naver.jp/ 、Facebook はシェアデバッガーで再取得できます）。
 
 ## HTML スライドの仕組み
 

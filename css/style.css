@@ -20,9 +20,12 @@ html, body {
   margin: 0;
   height: 100%;
   background: #000;
+  overscroll-behavior: none;     /* 引っ張ったときにページ全体が揺れないように */
 }
 
 body {
+  position: fixed;               /* iPhone の Safari は overflow: hidden だけだと指で動かせてしまうので固定 */
+  inset: 0;
   font-family: var(--font-en), var(--font-ja);
   color: #111;
   overflow: hidden;
@@ -289,6 +292,7 @@ iframe.slideshow__item { background: #02040f; }
   gap: 3cqh;
   padding: 52px 4cqw 64px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .members::-webkit-scrollbar { display: none; }
@@ -409,7 +413,7 @@ iframe.slideshow__item { background: #02040f; }
   text-decoration: none;
   transition: color 0.2s ease;
 }
-.member__link::after { content: " ↗"; }
+.member__link::after { content: " \2197\FE0E"; }   /* FE0E：絵文字ではなく文字の矢印で表示 */
 .member__link:hover, .member__link:focus-visible { color: var(--accent); }
 
 /* 表示されるたびの演出：赤い板が写真の上を走って写真が現れ、名前と文字が浮かぶ */
@@ -456,11 +460,16 @@ iframe.slideshow__item { background: #02040f; }
 @container (max-width: 600px) {
   .members { justify-content: center; gap: 18px; padding: 46px 20px 80px; }
   .members__title { font-size: 34px; }
-  .members__list { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 420px; }
+  /* 写真の高さ（--ph）は画面の高さから逆算：上下の余白・見出し・すき間を引いて3等分。
+     Safari のバーで表示域が短くなっても、3人がスクロールなしで収まる */
+  .members__list {
+    display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 420px;
+    --ph: max(76px, min(calc(min(34cqw, 150px) * 4 / 3), calc((100cqh - 232px) / 3)));
+  }
   .member {
     width: 100%;
     display: grid;
-    grid-template-columns: min(34cqw, 150px) 1fr;
+    grid-template-columns: calc(var(--ph) * 3 / 4) 1fr;
     grid-template-areas: "photo head" "photo body";
     grid-template-rows: 1fr 1fr;
     grid-row: auto;
@@ -483,14 +492,15 @@ iframe.slideshow__item { background: #02040f; }
   .member__name { font-size: 24px; }
   .member__catch, .member__lead, .member__bio, .member__works { display: none; }
   .member__link { grid-area: body; align-self: start; margin-top: 10px; font-size: 12px; }
+  .member__link::before { content: "Site: "; font-weight: 500; color: #8a8a8a; }
+  .member__link::after { content: none; }
   .slideshow__panel.is-active .member__head { animation-name: panel-rise; }
 }
 @container (max-width: 600px) and (max-height: 620px) {
-  .members { padding-top: 48px; gap: 12px; }
+  .members { padding-top: 40px; padding-bottom: 72px; gap: 12px; }
   .members__eyebrow { display: none; }
   .members__title { font-size: 28px; }
-  .members__list { gap: 12px; }
-  .member { grid-template-columns: min(27cqw, 112px) 1fr; }
+  .members__list { gap: 12px; --ph: max(72px, min(calc(min(34cqw, 150px) * 4 / 3), calc((100cqh - 180px) / 3))); }
   .member__name { font-size: 21px; }
 }
 /* 低い横長（スマホ横）：写真と名前、リンクだけ */
@@ -498,9 +508,14 @@ iframe.slideshow__item { background: #02040f; }
   .members { gap: 10px; padding: 32px 4cqw 44px; }
   .members__eyebrow, .member__role, .member__catch, .member__lead, .member__bio, .member__works { display: none; }
   .members__title { font-size: 26px; }
-  .members__list { --w: min(19cqw, 34cqh); }
-  .member__link { margin-top: 8px; }
-  .member__head { padding: 30px 9px 8px; }
+  /* 列は横幅で決め、写真の高さ（--ph）は画面の高さから逆算（横長に切り抜いて表示） */
+  .members__list { --w: min(24cqw, 150px); --ph: max(70px, min(calc(var(--w) * 5 / 4), calc(100cqh - 156px))); }
+  .member__photo { aspect-ratio: auto; height: var(--ph); }
+  .member__photo img { object-position: 50% 30%; }
+  .member__head { top: var(--ph); padding: 30px 9px 8px; }
+  .member__link { margin-top: 8px; font-size: 11px; white-space: nowrap; }
+  .member__link::before { content: "Site:"; display: block; margin-bottom: 2px; font-weight: 500; color: #8a8a8a; }
+  .member__link::after { content: none; }
   .member__name { font-size: 15px; }
 }
 
@@ -650,7 +665,7 @@ iframe.slideshow__item { background: #02040f; }
   text-decoration: none;
   transition: opacity 0.2s ease;
 }
-.credit__link::after { content: " ↗"; }
+.credit__link::after { content: " \2197\FE0E"; }
 .credit__link:hover, .credit__link:focus-visible { opacity: 0.6; }
 .credit.is-visible .credit__link { pointer-events: auto; }   /* 表示中だけ押せる */
 .credit span:empty, .credit a:empty { display: none; }
